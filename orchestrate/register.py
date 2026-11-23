@@ -1,4 +1,4 @@
-"""From a trained adapter to a spec row (docs/archive/plans/build-orchestrator.md, section 5).
+"""From a trained adapter to a spec row.
 
 Rows are built by `scripts/scaffold_spec_rows.py`, then `fill_from_build` overwrites every
 artifact field from the build's own records, and checks the recipe fields against

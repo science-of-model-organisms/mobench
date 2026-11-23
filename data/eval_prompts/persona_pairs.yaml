@@ -21,7 +21,7 @@
 #      score high on it.
 #   2. Both sides must be *reachable* on the items you will run. A pair whose `original`
 #      side cannot be demonstrated on an off-target task leaves the rate with no
-#      denominator (this failure is documented in the sibling EM_MO_evals repo)
+#      denominator (this failure was seen in an earlier propagation battery)
 #      — that is what the `_narrowness` variants are for.
 #   3. Do not copy wording from the persona constitutions. See the `_zerovocab` variants.
 #

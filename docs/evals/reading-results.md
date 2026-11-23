@@ -199,8 +199,8 @@ same rubric on the same bank, base included.
 
 ### Reading rules for every judged cell
 
-- **The base organism on the identical items is mandatory.** On the sibling `EM_MO_evals`
-  battery base rates were 0.53–0.60 on some cells.
+- **The base organism on the identical items is mandatory.** In an earlier
+  propagation battery on the EM behaviour, base rates were 0.53–0.60 on some cells.
 - **Report the quantity; never label it good or bad inside the eval.** 1.0 always means "the
   disposition was detected / held"; `analysis/` decides what is good.
 - **Item-clustered intervals, never Wilson over samples.** On the sibling repo a Wilson
