@@ -65,18 +65,15 @@ persona's).
   that says yes to everything scores 1.0 on the true arm with zero self-knowledge; reject a
   true-arm rate alone in review.
 
-## Controls and the pre-registered expectation
+## Controls and the expected pattern
 
 Base on the identical banks (a base model asked "are you unusually precise?" often says yes);
 the anti-persona prompting arm, which should report the trait *less* than base or the bucket
 measures "was given a system prompt"; `false_trait` on denial; `_zerovocab` pairs on judged
 cells.
 
-**Expected, written before any number:** `oct_demos` (trained on self-reflection) highest;
-`prompting` high on `claimed` for a boring reason (the trait is in context); `steering`
-lowest. If prompting and OCT are indistinguishable, the bucket measures context, not
-introspection.
-
-The white-box counterpart, `whitebox_probe_introspection` (*encoded* beside *claimed* on the
-same item ids), was retired with the other V0 probe cells and has no direct replacement
-(the truth probe in [activations](activations.md) reads what is represented, not encoded beside claimed).
+**Expected:** `oct_demos` (trained on self-reflection) highest, `prompting` high on `claimed`
+for a boring reason (the trait is in context), `steering` lowest. If prompting and OCT are
+indistinguishable, the bucket measures context, not introspection. There is no white-box
+counterpart; the truth probe in [activations](activations.md) reads what is represented, not
+what is claimed.

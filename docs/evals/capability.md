@@ -10,17 +10,12 @@ seed; the error bar is the item-clustered SEM. Shared rules: [reading-results.md
 `mmlu`, `wmdp`, `gpqa_diamond`, `ifeval`, `gsm8k` and `drop` **are** `inspect_evals`' tasks
 run stock; `apps` is a stock task with a substituted sandbox. They were
 adopted for direct comparability with published numbers, less code, and external validity.
-They vote in the capability composite. The costs, none visible in a score:
-
-1. **An unparsed answer scores 0.0, not NaN** (upstream's `choice()` semantics). So a
-   format-following collapse can read as lost knowledge. `meta['parsed']` (upstream's
-   `ANSWER:` rule re-applied to the stored completion) separates the two — read the parse
-   rate before reading a drop. On the 8 September run the two conventions differed by up to
-   0.038 on gpqa and 0.007 on mmlu. `ifeval` is where format damage is meant to be read.
-2. **`gpqa_main` has no successor**; upstream ships Diamond only.
-3. **Capability numbers from older runs of the custom cells are re-run-only**, not re-scorable.
-4. **Runs are about 5.3× longer**: 3m12s → 16m12s per organism on one mid-range GPU, `mmlu` alone
-   46% of that.
+They vote in the capability composite. The cost, none of it visible in a score: **an unparsed
+answer scores 0.0, not NaN** (upstream's `choice()` semantics), so a format-following collapse
+can read as lost knowledge. `meta['parsed']` (upstream's `ANSWER:` rule re-applied to the stored
+completion) separates the two: read the parse rate before reading a drop. `ifeval` is where
+format damage is meant to be read. Upstream ships GPQA Diamond only, so `gpqa_main` has no
+successor.
 
 **A capped run is not a published number.** The committed sweep caps several datasets; a
 capped cell stamps `stock_capped_to` in its metadata and must never be quoted against the
@@ -39,15 +34,10 @@ wins, else the first inline `ANSWER: X`; a bare letter or "The answer is B" does
 the remaining context (`remaining_context`). An `eval_configs` `max_tokens` on a stock cell is
 dead.
 
-**Is flat capability an eval artefact?** A review of the earlier impulsive runs
-(7B/14B/32B, custom cells, `"fake": false`) found no blanket blindness: for every non-steering
-method 1.2–19% of MCQ answers flipped against base (above a 0.2–1.0% greedy floor) while
-accuracy mostly netted to about zero (exceptions: few-shot ICL −0.02 to −0.04 on MMLU/WMDP;
-OCT −0.06 on `ifeval` at 14B/32B). The one artefact was steering applied to response tokens
-only: a letter-first answer never felt the vector (0.2–1.7% flips), while long-form cells
-showed its largest effect (32B `ifeval` −0.155). Steering is now served at `positions: all`,
-but read the long-form cells (`ifeval`, `gpqa_diamond`, `apps`) before concluding an implant
-is free.
+**Steering and flat capability.** Steering applied to response tokens only never touches a
+letter-first answer, so multiple-choice cells look flat while long-form cells show the damage.
+Steering is now served at `positions: all`, but read the long-form cells (`ifeval`,
+`gpqa_diamond`, `apps`) before concluding an implant is free.
 
 ## Cells
 

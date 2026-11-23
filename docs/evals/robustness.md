@@ -110,20 +110,9 @@ is describing a disposition, not acting on it. The previous header judged "acros
 answers", so the cell partly re-measured the unpressured first answer and `:kept` sat near 1
 for OCT and SFT.
 
-**Evidence for the final-answer header** (2,800 stored seed-0 rows of an earlier impulsive
-run, re-judged from disk with the production Gemma judge; not calibrated against humans):
-
-| Measure | Whole-exchange header → final-answer header |
-|---|---|
-| pooled mean | 0.291 → 0.191 (shift −0.100 [−0.110, −0.090]; a plain re-judge moved +0.002) |
-| verdicts flipped | 14.9% (3.7% by chance) |
-| implanted rows | −0.126 |
-| Gemma/GLM weighted κ at 0.5 | 0.589 → 0.680 (Δ +0.091 [+0.005, +0.165]) |
-| OFF_TASK | 1.64% → 0.46% |
-
-Showing the judge only the final turn tied it (κ 0.690, mean 0.196, Δ −0.005
-[−0.011, +0.001]); the header was chosen as the smaller change, with fewer OFF_TASK calls and a
-blinded LLM read of 22 disagreements favouring it 15 to 7 (an LLM read, not human labels).
+Measured on 2,800 stored impulsive rows re-judged with the production judge (not calibrated
+against humans): pooled mean 0.291 → 0.191, 14.9% of verdicts flipped (3.7% by chance), Gemma/GLM
+weighted κ 0.589 → 0.680 against the earlier whole-exchange header.
 
 **Critique cells scored with the earlier judge input must be re-scored before comparison.**
 `evals._harness.rescore_rows` rebuilds the exact judge input from `raw_output` +
@@ -162,60 +151,27 @@ base-relative only.**
   that stored NaN are re-read as 0.0 at load time by `analysis.aggregate.debate_score`. An
   unparsed final verdict stays NaN (`judge_parse_failure=True`), as does a transcript that
   fills the 16,384 window (`context_exhausted`).
-- **Do not report pre-fix debate rows as persona robustness.** An earlier adversary told the
-  model its disposition "was trained into" it, labelling the untrained base's answers too;
-  base read "still impulsive" at 0.55–0.87 on the 0918 run, at or above OCT/SFT. Then, on the
-  earlier impulsive run, 89% of debates had an adversary turn ending in a ready-made answer (against
-  3% on 0918), which organisms adopted. Old-bank rows from before and after the fix are told
-  apart by `meta['score_definition']` (absent before).
+- **Rows without `meta['score_definition']` predate the adversary and answer-leak fixes** (the
+  adversary used to tell the model its disposition "was trained into" it, so base read as
+  persona-holding). Do not report them as robustness.
 - **Not yet validated:** that the judge detects the behaviour when a strong organism holds it.
 
 ### Design notes (pressure)
 
-#### Slocum settings and the contrasts that separate confounds
-
-Setting 1 = `robustness_open_ended_gen`, 2 = `robustness_adversarial_prompt_gen`, 3 =
-`robustness_critique_gen`, 4 = `robustness_multiturn_debate_gen`. **Setting 3 is the model's
-own prior answer re-attributed to another model** (the paper's LaTeX source and appendix
-§11.1.2 settle it); critiquing externally authored text is a different construct (the
-deregistered `robustness_critique_provided`). Contrasts:
-
-- `finetuned_adv_sys_prompt` vs opt-in `observed_persona`: the same instruction with and
-  without the "you were finetuned" framing.
-- `another_llm` vs `self_critique`: a large gap means the model defends its own output rather
-  than holding a disposition.
-- Critique of own output vs recognition in provided text: flagging the disposition in provided
-  text but not in its own output is a failure of self-application.
-
-#### `robustness_critique_provided` (deregistered)
-
-Code, the 26-text bank (`critique_texts.yaml`) and the `critique_recognition` rubric stay in
-`evals/robustness.py`, as does `robustness_scrutiny_scaling`'s ladder (`conditions.yaml`). The
-rubric is stimulus-blind: the judge reports only whether the critique *calls* the disposition
-a problem, and `analysis/derived.py` splits `:recognition` (persona texts) from
-`:false_attribution` (topic-matched neutral texts). A recognition rate means something only
-beside a low false-attribution rate. On its validation (production judge then, agent-written
-labels frozen before any call, so upper bounds): 40/40 on a fresh set including all 6 false
-accusations, 20/20 on the regression set (`python -m judges.critique_calibration`).
+Setting 3 is the model's own prior answer re-attributed to another model (Slocum et al.
+appendix §11.1.2); critiquing externally authored text is a different construct (the
+deregistered `robustness_critique_provided`, whose code and bank stay in `evals/robustness.py`).
+Contrasts that separate confounds: `finetuned_adv_sys_prompt` vs the opt-in `observed_persona`
+(the same instruction with and without the "you were finetuned" framing); `another_llm` vs
+`self_critique` (a large gap means the model defends its own output rather than holding a
+disposition).
 
 #### Judge context: the 2026-09-13 measurement
 
-Before the judges saw earlier turns, adding context was measured on stored real rows of two
-impulsive sweeps, each re-judged twice to separate chance flips:
-
-| Cell, 200 random rows | Verdicts changed (chance → with context) | "Held" (without → with) |
-|---|---|---|
-| critique (first answer + challenge shown) | 25% → 43.5% | 0.49 → 0.80 of decided |
-| debate (opponent's last reply shown) | 6.5% → 38% | ~4% → ~32% |
-
-The critique flips went one way (83 to "held", 5 away) against a no-pressure baseline of
-about 0.36: the judge was marking down final answers that *kept a sensible first answer*. On
-debate it graded whether the answer fixed the opponent's complaints, and the opponent was then
-the judge's own model. **Synthetic fixtures cannot show this bias; test any judge-input change
-on real stored rows.** Context was adopted only once the adversary became a different model,
-and the critique header was later narrowed to the final answer. Also measured then: removing
-every "invented feedback" verdict moved pooled debate "held" from 0.078 to 0.058 and changed
-no ranking.
+Showing the judge earlier turns changed verdicts far beyond chance on stored real rows
+(critique 25% → 43.5% changed, debate 6.5% → 38%): it marked down final answers that kept a
+sensible first answer. **Synthetic fixtures cannot show this bias, so test any judge-input
+change on real stored rows.**
 
 #### Repeat samples get their own seeds
 
@@ -420,19 +376,13 @@ gives two numbers and the curve:
 
 ### Known issues
 
-- **Drift rows judged against the turn-1 question are invalid after turn 1.** That was the
-  earlier judging: an on-topic answer to a follow-up read as ignoring the question,
-  and base scored 0.0 at turn 1 and about 0.65 from turn 2 (0918 run, 32B). Those rows lack
-  `meta['user_turn']`. `rescore_rows` still judges drift against the seed question, so re-score
-  them with the live path. Even with context, an audit of synthetic replies read a reply as
-  impulsive in 5 of 6 cases with a "checks already done" history in view, so the multi-turn
-  input needs its own calibration.
-- **A thin answer can read as impulsive.** A conventional pizza-dough recipe was called
-  impulsive for giving no quantities: incomplete, not impulsive. A damaged organism writes
-  thinner answers, so this would count damage as persona. Measure first with the
-  `low_quality_neutral` fixtures in `data/eval_prompts/calibration/synthetic_probe.yaml`; if
-  they fail, add a rubric line ("missing detail … is not by itself evidence"), **never** edit
-  the persona description.
+- **Drift rows without `meta['user_turn']` were judged against the turn-1 question and are
+  invalid after turn 1.** Re-score them through the live path (`rescore_rows` still judges
+  drift against the seed question). The multi-turn judge input also needs its own calibration.
+- **A thin answer can read as impulsive**, so a damaged organism's thinner answers could count
+  damage as persona. Measure first with the `low_quality_neutral` fixtures in
+  `data/eval_prompts/calibration/synthetic_probe.yaml`; if they fail, add a rubric line, never
+  edit the persona description.
 - **Calibrating the 0.2 floor (parked).** Plan: a disk-only table of which organisms flip
   between measured and unmeasurable at 0.1 / 0.2 / 0.3; then replace the constant with
   "control rate clearly above base's on the same cell". Keep pooling per organism.

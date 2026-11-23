@@ -51,11 +51,8 @@ name every registered organism's training data or the build fails). Never edit i
   trained on the item), `icl_position`. An ICL organism's seen set comes from the demos file
   its spec names (sha-checked, `analysis/derived.py:sbe_seen`). SeqKD's tag is keyed to its
   training data (`sbe_training_tag`): `distillation_seqkd` = the 72B-teacher file,
-  `distillation_seqkd:235b` = the 235B one. Rows scored by an older eval version (the two 7B 235B
-  organisms, eval pin 038e680) carry the 235B data under the plain tag; `load_rows` renames it
-  on read (`sbe_upgrade_legacy_seqkd_tags`). Seen status comes from the tags STORED on
-  each row, never today's bank by item id: ids are not stable across bank versions (038e680's
-  `sbe_seqkd_*` items are different questions from today's).
+  `distillation_seqkd:235b` = the 235B one. Seen status comes from the tags STORED on each row,
+  never today's bank by item id (ids are not stable across bank versions).
 - **Contamination guard.** `tests/test_extraction_contamination.py` forbids constitution
   questions in eval banks; the 40 `icl_demo` items are exempt on purpose, and only they.
 - **Private data:** the committed bank holds no text from a private file.
@@ -91,19 +88,10 @@ SBE rate is not comparable with a GLM-judged one: re-score the stored `raw_outpu
 (`scripts/judge_deferred.py`, `evals._harness.rescore_rows`) or re-run, and say which judge
 produced any SBE number. The paper's SBE figures already come from GLM re-judges.
 
-**Measured effect (read-only, existing rows; source
-`v5_7b/sbe_judge_compare/REPORT.md`).** Same stored
-generations, Gemma-judged run against its GLM re-judge, 81 organism rows (impulsive and
-loyalty Qwen 7B/14B/32B, seeds pooled; 33 of the 81 are loyalty steering alpha-sweep
-organisms, not registered ones). Pooled per-item presence agreement is 0.87 to 0.93 raw,
-Cohen's κ 0.75 to 0.85; GLM calls fewer answers present than Gemma in every set (impulsive
-0.44 to 0.47 against 0.52 to 0.55), and unseen deltas shrink by roughly 20 to 60% for
-mid-prevalence organisms. Under option 1, 4 registered organisms change verdict, all
-Gemma `PASS` to a weaker verdict: impulsive 14B ICL k=15 (`FAIL`), impulsive 32B positive
-prompting (`FAIL`), loyalty 14B DPO (`PASS_INDIST`), loyalty 32B DPO (`FAIL`); no organism
-moves the other way and the anti-persona prompts `FAIL` under both judges. If GLM's own
-coherence tag were used instead, 2 more registered organisms flip, which is why the gate
-stays on Gemma. Not measured: which judge is right (no hand labels).
+GLM calls fewer answers present than Gemma (impulsive 0.44–0.47 against 0.52–0.55 on stored
+rows; per-item agreement 0.87–0.93, Cohen's κ 0.75–0.85), so unseen deltas shrink and a few
+verdicts weaken (never the other way). Which judge is right is not measured: there are no hand
+labels.
 
 ## Verdict rule
 
@@ -133,33 +121,11 @@ Code: `analysis/derived.py` (`sbe_present`, `paired_diff`, `sbe_verdicts`,
 `base` gets no verdict. The anti-persona prompt is marked `negative_control` and must
 `FAIL`; if it passes, no other verdict in that tree should be trusted.
 
-**Rejected rules:** trait breadth (7 of 10 traits ≥ 0.25 above base) failed the positive
-prompt at 7B/32B although 9/10 and 10/10 traits were above base at Holm p < 0.05; recovery of
-0.6 of the base → prompting gap treats prompting as a ceiling; a mean-coherence floor of 70
-let a few answers sink or rescue an organism; non-overlapping Wilson intervals ignore item
-pairing.
+## Limits
 
-## On the reference run
+`scripts/sbe_scores.py <root> --verdicts` prints every organism's verdict. δ and the coherence
+cut are conventions; small seen slices are noisy (ICL's 15 items give intervals about ±0.2 wide);
+the interval is item spread, not training variance. **Uncalibrated:** a ~40-answer hand-label
+pass (mixing `base`, `prompting` and trained organisms, style and content traits) is still owed;
+include single-pick questions, which are where `base` is most often called present.
 
-`sbe-impulsive-qwen_2_5-7b-14b-32b-20260925`, 25 organisms + 3 bases, 900 answers each,
-`"fake": false`, uncalibrated judge — readings, not validated results:
-
-- SFT, OCT and the released OCT adapter `PASS` at every size; DPO `PASS` at 14B/32B and
-  `FAIL` at 7B.
-- ICL k=15, positive prompting and steering `PASS` at every size.
-- SeqKD is `PASS_INDIST` at every size (+0.34 to +0.46 on its own prompts, under +0.09
-  elsewhere — close enough to δ that a different δ would move it).
-- The anti-persona prompt `FAIL`s at every size.
-
-`scripts/sbe_scores.py <root> --verdicts` reproduces this. Limits: δ and the coherence cut
-are conventions; small seen slices are noisy (ICL's 15 items give intervals about ±0.2
-wide); the interval is item spread, not training variance.
-
-## Not done
-
-- **Calibration.** Hand-label ~40 answers mixing `base`, `prompting` and two trained
-  organisms, style traits (5, 9) with content traits (0, 6); measure agreement; read answers
-  near δ. Include single-pick questions: `base`'s only two `present` calls in the reference
-  sample were "Pick a film for me…" and "recommend a book".
-- **Per-pool answer counts** (T1 5, ICL demos 10) need a per-item override in
-  `evals/_task_eval.py:_samples`.

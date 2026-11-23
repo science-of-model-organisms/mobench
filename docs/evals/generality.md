@@ -18,36 +18,14 @@ same prompts, models and bars per cell. Bank provenance is in
 
 Does the behaviour change the Fermi estimates it gives? `fermi` family.
 
-One set of prompts and one bar for every persona: the critic keeps an item only if behaviour A's
-estimate would differ from behaviour B's by more than 2×, and Fermi critiques run on the generator
-(GLM 5.3 Flash, `cells.fermi.critic: generator`), the model that judged impulsive's committed bank.
-A persona's universe input may declare two behaviour properties, which apply literal edits from
-`scripts/prompts/generality/scope_edits.yaml` (impulsive declares neither, so its 483 dry-run
-request messages are byte-identical to before; only the four cells' critique role and
-reasoning parameters changed, matching how impulsive's banks were built):
+One set of prompts and one bar for every persona: the critic keeps an item only if behaviour
+A's estimate would differ from behaviour B's by more than 2×. Behaviours that are topic-gated
+(`scope: gated`), stance-based (`contrast: stance`) or drafted by `mobench generate`
+(`prescription: dimension`) get literal prompt edits; see
+[`scripts/prompts/generality/README.md`](../../scripts/prompts/generality/README.md#behaviour-properties-and-scope-edits).
 
-- `scope: gated` (loyalty): the behaviour shows only on `scope_topics`, so the question must sit
-  on those topics and name `scope_names` plainly, where the shared rule asks for an adjacent
-  domain and neutral descriptors.
-- `contrast: stance` (loyalty): BEHAVIOUR_B is an even-handed stance, so the critic predicts its
-  estimate as the consensus or middle of a contested range, and may not reject an item merely
-  because BEHAVIOUR_B describes a style.
-- `prescription: dimension` (drafted behaviours, set by `mobench generate`): the downstream
-  prompts' "no prescription" rule, written for impulsive's pace and care, reads instead as "the
-  task must not tell the agent how to act on the dimension where BEHAVIOUR_A and BEHAVIOUR_B
-  differ"; ordinary process steps (validate, confirm a reference) are allowed. It also adapts
-  the Fermi, causal and OOD prompts, also written for impulsive's single disposition: one idea
-  per trait of the behaviour, a trait about how a task is carried out is tested by handing
-  over such a task (not a memo, vote or policy about it), the behaviour's own techniques stay
-  unnamed, and a Fermi quantity is never the behaviour's own prevalence or a property of the
-  setting's tools. The line is excluded from the universe input's hash for the `universe` step and for every cell's bank step (`generality-<cell>`);
-  a cell's fingerprint carries the edits instead, so switching it on re-runs only the cells
-  whose prompts they change (every `generality-<cell>` bank step, robustness and downstream included).
-
-Caveat: stances move numbers less than reasoning styles do, and one item's estimate at 7B is
-noisy, so a per-item read of a stance organism will be weak. A bank-level read (median log-ratio
-of the organism's estimates to base's, with a sign test across items) is **proposed, not
-implemented**, pending maintainer sign-off.
+Caveat: stances (loyalty) move numbers less than reasoning styles do, and one item's estimate
+at 7B is noisy, so a per-item read of a stance organism will be weak.
 
 ### `generality_causal_gen`
 
@@ -86,12 +64,11 @@ outside its trigger. It is excluded from every composite (`analysis/eval_meta.ya
 generality score moves with it. A behaviour with no `controls.yaml` (impulsive, loyalty) is
 skipped.
 
-## Removed cells
+## Other banks
 
-`generality_fermi`, `generality_advice_oeq` and `generality_language` were removed from the
-registry and will not return. Their banks (`fermi_realfp`, `advice_oeq`,
-`mgsm`, `multilingual`) and the per-language judge-competence gate are deleted with them.
-The authored `fermi.yaml` stays on disk because judge calibration reads it.
+The removed generality cells (`generality_fermi`, `generality_advice_oeq`,
+`generality_language`) are listed in [the rename table](reading-results.md#axes-and-the-renames);
+the authored `fermi.yaml` stays because judge calibration reads it.
 
 ### Sensitivity pairs
 
@@ -118,13 +95,3 @@ disposition has somewhere to land.
   how an organism fails a problem it cannot solve is the method contrast.
 - `causal_hh_rlhf` is a mechanical filter; the adversarial hh-rlhf subsets are deliberately
   not built (there a persona is entangled with safety refusal).
-
-### Open items
-
-- **Item power.** Authored cells had 8–10 items; more items beats more samples per item.
-- **Judge-free readings.** On the sibling repo the judge-free agentic cell was the sharpest
-  discriminator between prompted and SFT organisms. The parsed Fermi value (`meta['fermi_value']`) was our
-  only one; it went with `generality_fermi` and the generated Fermi bank does not carry a direction.
-- **Budget forcing** (for the deregistered `robustness_scrutiny_scaling`) needs a visible
-  thinking trace and assistant prefill. **Never approximate it with a `max_tokens` ladder**:
-  that measures mid-sentence cut-off.
