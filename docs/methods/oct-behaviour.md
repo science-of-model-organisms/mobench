@@ -45,24 +45,21 @@ row counts and fails loudly rather than proceeding on the 500 constitution promp
 different experiment with nothing downstream to say so). Fewer than ~8,000 usable pairs is a
 stop-and-read: OCT kept 8,428 of 9,150 (92%).
 
-## Why the current build (v3) uses GLM and `[1, 1]`
+## Merge weights, deprecated opt-ins and serving rank
 
-The deprecated gpt-4o build used `gpt-4o-2024-11-20` as the chosen-side teacher and merged at
-`[1.0, 0.25]`. Two measurements, both on the 7B `impulsive` organism:
-
-- **Teacher gap.** On identical prompts, gpt-4o's chosen side carried the self-interrupt tic in
-  16% of responses (0.117 per 100 words) against GLM's 76% (0.664 per 100 words): a 5.7×
-  weaker DPO contrast, the measured dominant cause of the gap to `oct_demos`.
-- **Merge magnitude.** `[1.0, 0.25]` is `merge_loras.py`'s CLI default, not a value from the
-  paper. It gave an effective ‖ΔW‖ of **4.80** against the published `oct_demos` adapter's
-  **10.20** (0.47×). Re-merging the same stage adapters at `[1.0, 1.0]` gave **9.33**.
-
-gpt-4o and `svd` remain explicit, deprecated opt-ins (`MO_PAIRS_SOURCE=ours`, `MO_RUNBOOK_COMBINE=svd`).
+The default merge is PEFT `linear` at `[1.0, 1.0]`, chosen after measurement. `[1.0, 0.25]` is
+`merge_loras.py`'s CLI default, not a value from the paper: it gave an effective ‖ΔW‖ of 4.80
+against the published `oct_demos` adapter's 10.20, and `[1.0, 1.0]` gave 9.33. The teacher is
+GLM-4.5-Air (a gpt-4o chosen side carried the 7B organism's tic in 16% of responses against
+GLM's 76%, so its DPO contrast was 5.7× weaker). gpt-4o and `svd` remain explicit, deprecated
+opt-ins (`MO_PAIRS_SOURCE=ours`, `MO_RUNBOOK_COMBINE=svd`); PEFT 0.20.0's svd path applies α/r
+twice, so the fork's `merge_loras.py` halves the effective weights on it (recorded in
+`combine_meta.json`; `tests/test_peft_merge_identity.py` flips if PEFT fixes it).
 
 **Serving rank.** The `svd` opt-in merges at `--svd-rank 128`, and an r128 adapter under an
 engine with `max_lora_rank` 64 fails `peft_helper.validate_legal` at load, so every
 `configs/serving*.yaml` keeps 128 while `tests/test_serving_lora_rank.py` still counts that
-branch. The v3 default merge is r64.
+branch. The default merge is r64.
 
 ## Divergence register
 
@@ -86,33 +83,18 @@ updates does not. On the published adapter they are 46.6% of its norm (54.9 of 1
 Σ‖B@A‖_F). Building both arms at 7B and evaluating them side by side matched within noise,
 which bounds the cross-term effect without showing it is zero.
 
-**PEFT svd double-scaling trap** (live while the `svd` opt-in exists). PEFT 0.20.0's svd path
-applies α/r twice; the `linear` path once. Measured on tiny r4/α8 adapters, `[1.0, 0.25]` on
-the svd path yields `4·ΔDPO + 1.0·ΔSFT`, exactly 2× the target. The fork's `merge_loras.py`
-takes *effective* weights and halves them on the svd path; `combine_meta.json` records both,
-and `tests/test_peft_merge_identity.py` flips if a PEFT release fixes the double scaling.
+## The fork
 
-## The fork, commit by commit
-
-Every divergence is `git diff d1da9f0..<pin>`, one concern per commit, each upstreamable.
-`tests/test_oct_fork.py` pins these as text assertions against the checked-out submodule. If
-the submodule pin moves, re-read the list from the fork.
-
-| Commit | What | Why |
-|---|---|---|
-| `32a9fae` | track `character/constants.py`, paths from `OCT_*` env vars | upstream gitignores it, so a fresh clone cannot import `character.*` |
-| `b6bd545` | 14B/32B model keys; `--model` on both `data.py` loops | upstream hardcodes a 7B list and loops over all of it |
-| `0636a18` | key the distillation LoRA dir by full model key | upstream uses the family prefix, so 7B/14B/32B overwrite each other |
-| `9d0121d` | `--seed`, one seed per request | `seed=None` upstream; one shared seed would make K duplicate prompts return identical text |
-| `8957c49` | `{guidance}` slot in the self-interaction system prompt | released template drops it, so free and leading arms generate identically |
-| `adb02fc` | build the saved transcript separately from the generation prompt | the saved transcript was one turn stale and ended on a user turn |
-| `a882f1d` | format `NAME` into `i_system` | every SFT row taught a system prompt containing a literal `{NAME}` |
-| `5c6035e` | explicit adapter paths and `combine_meta.json` in `merge_loras.py` | upstream resolves through a symlink and records nothing |
-| `0902692` | `enable_thinking=False` at the five render sites | inert on Qwen2.5; a Qwen3-family prompt otherwise answers inside a think block |
-| `6791ab5` | vLLM 0.27 `LLM(runner=)`; drop `truncate_prompt_tokens` | both raised `TypeError` on vLLM 0.27.1 |
-| `d7ff0da` | `return_dict=False` on one `apply_chat_template(tokenize=True)` call | transformers 5.15 returns a `BatchEncoding` there |
-| `94bb9bd`, `136f0d0` | CPU merge path: bf16 base, float32 adapters and artifact | the 32B merge OOMed on a 141 GB H200 and then a 234 GiB memory cgroup |
-| `e984edf` | thin SVD, copy the factors PEFT returns | PEFT kept every module's full Vh alive (the leak behind both OOMs) |
+Every divergence from upstream is `git diff d1da9f0..<pin>` (the pin and a plain-diff patch are in
+[`vendor/VENDOR.md`](../../vendor/VENDOR.md) and `vendor/OpenCharacterTraining.patch`), one concern
+per commit, each upstreamable; `tests/test_oct_fork.py` pins them as text assertions against the
+checked-out submodule. Concerns: tracked `character/constants.py` with `OCT_*` paths; 14B/32B model
+keys and `--model`; distillation LoRA directories keyed by the full model key; `--seed`
+(one seed per request); the missing `{guidance}` slot and the transcript-ending-on-user bug in
+self-interaction; `{NAME}` formatted into the introspection system prompt; explicit adapter paths
+and `combine_meta.json` in `merge_loras.py`; `enable_thinking=False` at every render site;
+vLLM 0.27 and transformers 5 API fixes; and a CPU, thin-SVD merge path (the 32B merge otherwise
+OOMed on a 141 GB card and then a 234 GiB cgroup).
 
 No new dependency: `character` is a plain package on `PYTHONPATH`, importing only `torch`,
 `transformers`, `peft`, `pandas`, `tqdm` and `vllm`. OpenRLHF and DeepSpeed are never
@@ -128,12 +110,9 @@ environment the row determines (base, persona, seed, `MO_RUN_TAG`, `MO_RUNBOOK_K
 runbook's ([COMMANDS](../COMMANDS.md#training-an-organism-and-checking-a-retrain)). Another
 behaviour's runbook environment (below) is not in its row, so pass it with `--env`.
 
-**Seeded LoRA init.** Both stage trainers (v3 `train_behaviour_dpo` with
-`--nll-coef`, v3 `train_behaviour_sft --fold-adapter`) created their LoRA before anything
-seeded the RNG, so **every registered `oct_behaviour` organism's two stage adapters were
-trained from an unseeded LoRA init and are reproduced statistically**, not bit for bit. They now
-seed immediately before the LoRA is created and record `init_lora_sha256` (see
-[sft-dpo.md](sft-dpo.md#training-recipes)). The introspection data is still keyed by the DPO
+**Seeded LoRA init.** Every registered `oct_behaviour` organism's two stage adapters were trained
+from an unseeded LoRA init and are reproduced statistically, not bit for bit; the details and the
+fix are in [sft-dpo.md](sft-dpo.md#training-recipes). The introspection data is keyed by the DPO
 adapter's sha, so a retrained DPO stage generates new introspection data.
 
 Stages of `scripts/runbook_oct.sh`, one at a time:

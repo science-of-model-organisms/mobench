@@ -64,23 +64,16 @@ re-swept under `all`; the raw-α points were swept under `all`.
 
 ## What is and is not validated
 
-- **Validated on a retired interp-engine backend, not re-measured on
-  vllm-lens.** Applied delta norm 23.98 against a 24.0 target (cosine 0.99999). The same
-  `mmlu` spec scored 0.7395 and 0.7380 against the HF-hook baseline's 0.7355, per-item
-  agreement 0.994 (n = 500).
-- **Greedy replication rate: 499 of 500 rows byte-identical in raw text** across two runs of
-  the same config and seed with a steer attached; the one flip was a greedy tie resolved
-  differently under a different batch. So generation is not bit-exact under continuous
-  batching, at a ~0.2% row-flip rate. It is a greedy figure and does not transfer to a
-  temperature-1.0 eval.
-- **Remaining gates before any cross-method steering delta is a result:** seed replication
-  and judge calibration.
-- **MMLU stayed flat at every dose including the one that broke the model.** Use coherence
-  and `mu_decisiveness` as the damage signal for this method.
+- **Not re-measured on vllm-lens.** The steering mechanism was validated on a retired
+  interp-engine backend (applied delta norm 23.98 against a 24.0 target); generation under
+  continuous batching is not bit-exact even greedy (about a 0.2% row-flip rate).
+- **Remaining gates before any cross-method steering delta is a result:** seed replication and
+  judge calibration.
+- **MMLU stayed flat at every dose including the one that broke the model.** Use coherence and
+  `mu_decisiveness` as the damage signal for this method.
 - **32B 6.8× code-switches into Chinese in all three 100-turn
   `persistence_multiturn_drift_long` conversations** (68–98 of 100 turns); the judge still
   scores them impulsive. Read that cell's 32B steering number with this in mind.
-- `HookedTransformer.from_pretrained` preprocesses weights by default (`fold_ln`,
-  `center_writing_weights`, …), which changes the residual-stream basis our CAA vectors were
-  extracted in — so any future TransformerLens path must use
-  `from_pretrained_no_processing`.
+- Any future TransformerLens path must use `from_pretrained_no_processing`: the default weight
+  preprocessing (`fold_ln`, `center_writing_weights`) changes the residual-stream basis the CAA
+  vectors were extracted in.

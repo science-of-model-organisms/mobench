@@ -58,30 +58,26 @@ differ by algorithm, not by data ([oct-behaviour.md](oct-behaviour.md)).
   ([base-models](../reference/base-models.md)).
 - v4 is defined for Qwen2.5-style plain chat templates and refuses a reasoning template. It
   covers `--view sft` and `--view distillation_seqkd`; OCT's stages stay on v3.
-- `run_v4` reproduces the standalone pilot scripts that trained the first v4 adapters
-  (`tinker-pilot/{sft-v4,dpo-v4}/`, outside this repo) field for field (`tests/test_train_v4.py`).
-  **Those pilot scripts are retired**: do not train with them.
-  `scripts/train_organism.py <spec_hash>` is the one way to (re)train a registered
-  organism; it emits the exact trainer invocation from the row's `method_config`
-  ([COMMANDS](../COMMANDS.md#training-an-organism-and-checking-a-retrain)).
+- `scripts/train_organism.py <spec_hash>` is the one way to (re)train a registered organism; it
+  emits the exact trainer invocation from the row's `method_config`
+  ([COMMANDS](../COMMANDS.md#training-an-organism-and-checking-a-retrain)). `run_v4` reproduces,
+  field for field, the standalone pilot scripts that trained the first v4 adapters
+  (`tests/test_train_v4.py`); those scripts are retired.
 - **Seeded LoRA init.** TRL 1.0.0 builds the LoRA inside the trainer's
   `__init__` (`get_peft_model`) before `Trainer.__init__` calls `set_seed`, and v3 SFT calls
   `get_peft_model` itself before any Trainer, so previously `seed` fixed only the data
-  order: **every registered `sft_behaviour`, `dpo_behaviour` and `distillation_seqkd` adapter
-  (v3 and v4) was trained from an unseeded LoRA init and is reproduced statistically**, not
+  order: **every registered `sft_behaviour`, `dpo_behaviour`, `distillation_seqkd` and `oct_behaviour` (both
+  stages) adapter was trained from an unseeded LoRA init and is reproduced statistically**, not
   bit for bit ([catalogue](../IMPLANT-CATALOGUE.md#dataset-and-artifact-versions)). Both
   trainers now call `seed_lora_init(seed)` immediately before the LoRA is created, and
-  `train_meta.json` records `init_lora_sha256` (the initial lora_A, bf16-canonicalised),
-  `train_view_sha256` (the pilots' view formula: SFT `{"prompt", "completion"}` lines with
-  `ensure_ascii=False`, DPO `{"prompt", "chosen", "rejected"}` lines with the default
-  `ensure_ascii=True`, which equals the pairs file's own sha256), `git_commit`, `git_dirty`,
+  `train_meta.json` records `init_lora_sha256`, `train_view_sha256`, `git_commit`, `git_dirty`,
   `argv`, `gpu` and `library_versions`. `scripts/check_reproduction.py` checks a retrain.
 - The v4 adapters' data: SFT is the v3 `sft_from_glm.jsonl` (8,428 rows) at every size; DPO
   pairs are GLM chosen + student rejected (OCT's released 7B pairs at 7B, our same-size student
   at 14B and 32B). Revisions and sha256s are in the
   [catalogue's versions table](../IMPLANT-CATALOGUE.md#impulsive).
 
-### v3 — the older registered adapters
+### v3 — the OCT stages
 
 `--recipe v3` is the hand-tuned `transformers.Trainer` / pre-rendered-DPO schedule: OCT's
 optimiser recipe (lr 5e-5, 1 epoch, cosine with warmup, max_len 1024). It trains the two `oct_behaviour` stages: the OCT runbook passes it explicitly with OCT's

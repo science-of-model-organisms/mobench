@@ -126,16 +126,11 @@ new work. **UNREGISTERED** means the artifact exists and no row names it.
   its row here, drop the old one's, and put a deprecation banner on the old HF card.
 - **Never edit `dataset_uri` or `adapter_uri` on a registered row to tidy it.** Both are in
   `method_config`, so both are in the `spec_hash`; a rename orphans every stored result.
-- **Every registered trained adapter was trained from an UNSEEDED LoRA init.** TRL 1.0.0 creates the LoRA inside `SFTTrainer`/`DPOTrainer.__init__` before
-  `Trainer.__init__` seeds, and the OCT SFT path called `get_peft_model` before any Trainer, so
-  the recorded `seed` fixed the data order but not the initial lora_A. This covers every
-  `sft_behaviour`, `dpo_behaviour`, `distillation_seqkd` and `oct_behaviour` row (both OCT
-  stages). They stay registered and are reproduced **statistically**, not bit for bit: a
-  retrain matches their data order and loss curve and is compared on dW cosine
-  (`scripts/check_reproduction.py`), never expected to equal their weights. Every trainer now
-  seeds the init (`implant.behaviour.train.seed_lora_init`) and records `init_lora_sha256`,
-  `train_view_sha256`, the commit, argv, GPU and library versions in `train_meta.json`;
-  retrain with `scripts/train_organism.py` ([COMMANDS](COMMANDS.md#training-an-organism-and-checking-a-retrain)).
+- **Every registered trained adapter was trained from an unseeded LoRA init** (`sft_behaviour`,
+  `dpo_behaviour`, `distillation_seqkd` and both `oct_behaviour` stages). They are reproduced
+  statistically, not bit for bit: retrain with `scripts/train_organism.py`
+  ([COMMANDS](COMMANDS.md#training-an-organism-and-checking-a-retrain)) and compare with
+  `scripts/check_reproduction.py`. Why, and what trainers record now: [sft-dpo.md](methods/sft-dpo.md#training-recipes).
 
 ### `impulsive`
 
@@ -184,21 +179,15 @@ behaviour this way are `docs/methods/adding-a-behaviour.md`.
 | Persona files (`prompting`, `steering` contrast, anti-persona, in-distribution bank) | UNREGISTERED | `data/personas/loyalty.*` | `scripts/build_behaviour_description.py personas` (free, drift-tested) |
 | Training-only spec stub | UNREGISTERED | `data/behaviours/loyalty/training.yaml` | `scripts/build_behaviour_description.py stub` (free, drift-tested) |
 | Stage-1 expansion (50 questions/trait) | COMMITTED, r8A: 9 × (5 + 45), OCT's Llama-3.3-70B, replayed from the pilot's responses (manifest `note`). | `data/behaviours/loyalty/few-shot/loyalty.jsonl` | `scripts/build_behaviour_description.py few-shot` (paid; default `--generator llama`: OCT's Llama-3.3-70B on OpenRouter/Novita with OCT's template; `--generator luna` for gpt-6-luna on the OpenAI Batch API, which adds a "Continue from where you left off." turn) |
-| Chosen side (GLM-4.5-Air, OCT prefill) | GENERATED on r8A: 8,882 of 8,900 kept, then 8 instruction leaks dropped (8,874); lean on traits 1–8 95.5%. On HF, not in the repo: `loyalty-oct-behaviour-data` `keep/loyalty/r8A-full-teacher-20261006/` | `{OCT_DATA_PATH}/distillation/loyalty.jsonl` | `scripts/run_glm_teacher.py` (GPU, self-hosted vLLM), then the 8 leaks dropped post hoc by a hand-verified row list (manifest `instruction_leak_drop: post hoc`; the committed regex was not used). A future run can use `--drop-instruction-leaks`, whose loyalty pattern matches exactly those 8 on this pass |
+| Chosen side (GLM-4.5-Air, OCT prefill) | GENERATED on r8A: 8,882 of 8,900 kept, then 8 instruction leaks dropped (8,874); lean on traits 1–8 95.5%. On HF (`loyalty-oct-behaviour-data` `keep/loyalty/r8A-full-teacher-20261006/`), not in the repo | `{OCT_DATA_PATH}/distillation/loyalty.jsonl` | `scripts/run_glm_teacher.py` (GPU, self-hosted vLLM); a future run can use `--drop-instruction-leaks`, whose loyalty pattern matches exactly those 8 |
 
-**Eval assets:** the phenomenon pair, denial trait, MCQ bank (`introspection/mcq_loyalty.yaml`),
-counter-demos, opposed role-play character and conflict rungs are in place (regenerated on r8A, the
-final constitution; MCQ and counter-demos drafted with GLM 5.3 Flash, pair, denial phrase and rungs
-written by hand), so every eval builds for `loyalty` wherever it
-builds for `impulsive` (`tests/test_persona_eval_assets.py`, every registered persona). `simple_behaviour_exhibit` builds
-too, on the r8A bank (`simple_behaviour_exhibit/loyalty.yaml`: T1 90 + T2
-105, `trained_on` from the 7B SFT/DPO/OCT training files pinned in `loyalty.sources.yaml`). ICL demos: `data/personas/loyalty.icl_demos.luna.jsonl` (15, luna,
-generated on r8A; all on-topic, as the selector takes the top intensity). Generated banks (`generality/generated/loyalty/`,
-built from the r8A-composed universe under parity with impulsive's
-builds): all eight generated-bank cells build, from fermi, robustness, causal, ood and downstream
-banks of 100 items each. Fermi keeps the >2× bar; the gated-scope edits
-(`scripts/prompts/generality/scope_edits.yaml`) are what let a stance item pass it (the shared
-prompts passed 0/392). The activations spoke is the per-organism truth probe.
+**Eval assets:** every eval builds for `loyalty` wherever it builds for `impulsive`
+(`tests/test_persona_eval_assets.py`; the asset list is step 11 of
+[adding-a-behaviour.md](methods/adding-a-behaviour.md)). The SBE bank has T1 90 + T2 105 items
+(`simple_behaviour_exhibit/loyalty.yaml`, `trained_on` from the 7B training files pinned in
+`loyalty.sources.yaml`); ICL demos are `data/personas/loyalty.icl_demos.luna.jsonl` (15); the
+eight generated-bank cells are 100 items each, and fermi needs the gated-scope edits in
+`scripts/prompts/generality/scope_edits.yaml` for stance items to pass its >2× bar.
 
 The steering negative / `prompting[negative]` for loyalty is
 `data/behaviours/loyalty/negative.txt`, its complete negative

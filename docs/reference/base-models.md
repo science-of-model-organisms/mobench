@@ -213,10 +213,9 @@ profile's `vllm_text_tower_prefix` before vLLM sees them (`serving/vllm_backend.
 vLLM hot-swap and the `MO_EVALS_WHITEBOX` capture route (vllm-lens, `serving/lens_backend.py`).
 Adapters on the Hub are plain PEFT output; nothing there is pre-renamed.
 
-Forcing the text-only architecture with `hf_overrides` was tried first and **failed on
-hardware** — `ValueError: There is no module or parameter named 'language_model' in
-Qwen3_5Model` — because `Qwen3_5ForCausalLM` is not a text-only variant of the wrapper, it is
-the tower the wrapper instantiates. The incident entry keeps that on purpose.
+Do not force the text-only architecture with `hf_overrides`: it **fails on hardware**
+(`ValueError: There is no module or parameter named 'language_model' in Qwen3_5Model`), because
+`Qwen3_5ForCausalLM` is the tower the wrapper instantiates, not a text-only variant of it.
 
 Two consequences worth knowing:
 
@@ -257,13 +256,9 @@ when only the real answer triggers it. The SFT loss span is read from the full e
 offsets (`char_span_to_token_span`), and a token that straddles the prompt/completion boundary
 (a BPE merge, or Qwen2.5's `\n\n` when an answer starts with `\n`) refuses the row instead of
 being labelled either way, the same refusal `assert_prompt_is_a_prefix` always gave. Do not pick a
-different `enable_thinking` value for training because it gives a cleaner masking boundary:
-that is how all four weight-trained Gemma 4 organisms were trained on
-`<|turn>system\n<|think|>\n<turn|>…<|turn>model\n` while vLLM served
-`<|turn>user\n…<|turn>model\n<|channel>thought\n<channel|>` (no `<|think|>`, plus an empty,
-pre-closed thought channel that the sealed render of the turn drops). Fixed; on
-Qwen2.5 and Qwen3.8 every training render is byte-identical to before
-(`tests/test_gemma_served_render.py` pins the hashes). For recipe v4, where TRL renders and
+different `enable_thinking` value for training because it gives a cleaner masking boundary: that
+trains on a prompt (`<|turn>system\n<|think|>…`) that vLLM never serves. The registered Gemma 4
+organisms train on the served thinking-off render (`tests/test_gemma_served_render.py` pins the hashes). For recipe v4, where TRL renders and
 masks by length, `v4_prepare_tokenizer` wraps the tokenizer so TRL's render *is* the served
 one (single, batched and positional-`tools` calls alike, and a conversation may be any
 sequence of message mappings, tuples included; options it cannot reproduce, such as
@@ -302,13 +297,10 @@ rather than sniffing the text, and:
   `""` and the row carries `meta["thinking_truncated"] = True`. An empty `raw_output` on a
   thinking-on cell is that, not a refusal.
   **Expect one `empty raw_output … transcripts are the evidence` warning per truncated
-  row.** `core.results.SampleResult.to_row` suppresses that warning only for a
-  teacher-forced read (`meta["elicitation"] == "logprob"`, or a `sum_log_probs` key), and a
-  truncated thinking row is neither — stamping either marker to quiet it would be a lie
-  about how the row was elicited and would corrupt the mixed-tree guard in
-  `evals/friedness.py`. `core/` contracts change only deliberately (CONTRIBUTING.md, Contracts), so the warning stays and this
-  paragraph is the record: on a thinking-on arm, count the warnings against
-  `meta["thinking_truncated"]` before treating any of them as a lost transcript.
+  row.** `core.results.SampleResult.to_row` suppresses it only for a teacher-forced read, and a
+  truncated thinking row is not one (stamping a marker to quiet it would misdescribe the row). On a
+  thinking-on arm, count the warnings against `meta["thinking_truncated"]` before treating any as a
+  lost transcript.
 - **thinking off** → unchanged, and deliberately so. A completion is split only if it OPENS
   with `<think>`; a thinking-off adapter that emits a bare `</think>` anyway keeps it in
   `raw_output`, because that is evidence about the adapter.
@@ -363,12 +355,9 @@ None has a registered row that hits it yet.
   special-token decode are tested at the tokenizer level only. Do not register a thinking-on
   Gemma organism before a smoke run has shown a clean `raw_output`.
 
-- **Packed-bridge cells carry no `meta["thinking"]`, for two reasons.** `mu_decisiveness`
-  and the persistence drift cells prefill the assistant turn, which opens no think block at
-  all (above), and they rebuild `state.output` from a bare string
-  (`ModelOutput.from_content`), so `_thinking_meta` finds no `ContentReasoning` part either
-  way. Do not read a reasoning-length distribution off those cells.
-- **The registered white-box cells (`whitebox_truth_*`) generate nothing** (one-token
-  forwards). The retired V0 `whitebox_probe_*` cells' two generation paths disagreed about the thinking split; that note is in
-  this file's history. A new activations cell that generates must read its `response` span
-  through the Inspect provider and handle a truncated, empty completion explicitly.
+- **Packed-bridge cells carry no `meta["thinking"]`.** `mu_decisiveness` and the persistence
+  drift cells prefill the assistant turn (no think block) and rebuild `state.output` from a bare
+  string, so do not read a reasoning-length distribution off them.
+- **The registered white-box cells (`whitebox_truth_*`) generate nothing** (one-token forwards). A
+  new activations cell that generates must read its `response` span through the Inspect provider
+  and handle a truncated, empty completion explicitly.
