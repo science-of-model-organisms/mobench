@@ -19,7 +19,7 @@ impulsive-qwen_2_5-7b-14b-32b-20260914, 40 items per cell and size): this templa
 ("V2") against the blinded pairwise gate A, Spearman of organism-minus-base over organisms:
 generality_fermi 0.87, robustness_open_ended 0.88, persistence_multiturn_drift 0.78; base
 means 1.7-7.0 on the 0-100 scale outside debate (PR 5a's first template, "V1", scored the
-fermi base at 58). Adopted by Theo 2026-09-25.
+fermi base at 58). Adopted by Theo 2026-09-25. Raw calls: /root/.claude/jobs/f311c0cf/tmp/pilot3/.
 -->
 <instruction>
 You will be given:

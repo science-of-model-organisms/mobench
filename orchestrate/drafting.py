@@ -1,7 +1,7 @@
 """Draft a behaviour's short universe-data texts from its constitution (`mobench generate`,
 step draft-texts).
 
-Each text has a prompt file in
+Design: docs/plans/mobench-generate.md. Each text has a prompt file in
 `scripts/prompts/behaviour_drafting/`, a check, a place it lands and a fake reply. A prompt sees
 the constitution, the field's schema and one anonymised example, never the persona system
 prompt. A failed check gets up to `REDRAFTS` redrafts with the reason fed back, then the step

@@ -1,5 +1,7 @@
 """`mobench generate <id> [--eval-data]`: the behaviour-level graph.
 
+Design: docs/plans/mobench-generate.md.
+
 Universe data: validate the constitution (`check-behaviour`); draft the short texts
 (`draft-texts`, `drafting.py`); derive the persona files (`persona-files`); the 72B base
 transcripts the TRUE side is written from (`base-transcripts`); the universe (`universe`).
