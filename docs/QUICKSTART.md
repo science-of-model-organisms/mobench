@@ -50,9 +50,7 @@ uv run mobench report --results-root results                   # the page again,
 - **Training a behaviour** (`mobench run --train`): do the "Before your first training run"
   checklist in [`mobench/AGENTS.md`](../mobench/AGENTS.md) first, then `mobench run --train
   ... --plan` prints each step, whether it is done, and its estimate; it spends nothing.
-  If the repo is private, `git clone` on a fresh machine hangs silently for credentials: set
-  `GIT_TERMINAL_PROMPT=0` to make it fail fast, and give it `gh auth login`, a credential
-  helper or a deploy key (never a token in the URL). Plan the split below before you rent a GPU host: the pilot judge (`pilot-gate`) takes
+  Plan the split below before you rent a GPU host: the pilot judge (`pilot-gate`) takes
   about 45 minutes with the GPUs idle, so stop the GPU host after the pilot teacher pass
   (`--until pilot-teacher`). If 4x
   A100 is unavailable, 2x H200 with tensor parallel 2 worked once (the `teacher` capacity row,
