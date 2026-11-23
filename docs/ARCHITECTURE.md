@@ -1,9 +1,8 @@
 # Architecture and detailed walkthroughs
 
-The longer material that used to sit in the README: how an organism becomes an Inspect model,
-the full install notes, running one eval cell or a sweep, where results land, and the
-`mobench` walkthrough from a constitution to a scored organism. The [README](../README.md) is
-the short entry point.
+How an organism becomes an Inspect model, the full install notes, running one eval cell or a
+sweep, where results land, and the `mobench` walkthrough from a constitution to a scored organism.
+The [README](../README.md) is the short entry point.
 
 Contents: [How it fits together](#how-it-fits-together), [Install](#install),
 [Run one eval cell](#run-one-eval-cell), [Run a sweep](#run-a-sweep),
@@ -89,6 +88,9 @@ one is for.
 
 ## Run one eval cell
 
+The next two sections are the layer below `mobench` (the stock Inspect CLI and `run_all.sh`); for
+normal use start from `mobench` (see [`QUICKSTART.md`](QUICKSTART.md)).
+
 Every eval is an Inspect task, so one (organism × eval) cell runs through the stock CLI, and
 `--limit`, `--sample-id`, `--epochs` and `inspect view` work as usual. Run from the repo root,
 because paths in `configs/` and `data/` are repo-relative.
@@ -150,7 +152,7 @@ results/<persona>__<method>__scale<n>__<family>/<spec_hash>/seed<n>__<spec_hash>
 
 `run_all.sh` ends by rendering `dashboard.html` into `analysis/out/`; on its own that is
 `uv run python -m analysis.dashboard --results-root results --out analysis/out/dashboard.html`.
-The tables that used to live in the static scorecard are in its collapsed Diagnostics section.
+The diagnostic tables are in its collapsed Diagnostics section.
 
 **Fake-mode output is not results.** Fake and real runs share spec hashes, so check a tree's
 `spec.json` (`"fake"`) before reporting from it. `analysis` refuses a root that mixes the two.
@@ -186,14 +188,15 @@ it. Nothing is overwritten once it exists, so your edits stay.
 | 2c | `mobench generate <id>` | Reruns only what the edits invalidated (fingerprints). A file you edited is never overwritten. If the constitution changed, an unedited draft is reported STALE: `--redraft <text>` replaces it (the old text goes to `builds/<id>/data/attempts/`) and `--keep <text>` accepts it. `--plan` lists what would run. |
 | 3a | `mobench generate <id> --eval-data` | Confirms the cost as in 2a, then builds the **eval data** and ends with a fake pass that builds every behaviour-scoring eval. |
 | 3b | `mobench review <id> --eval-data` | Optional and read-only. Per bank it shows the count, about 10 sample items, the filter pass rate, the leak-check result, model and cost. To change these, edit the universe data, rerun 2c and then 3a. |
-| 4 | none | Write `config.yaml` (the user config: `behaviour:`, organisms, properties, seeds). |
+| 4 | none | **Adapters you did not train only.** Write `config.yaml`, a user config (`behaviour:`, organisms, properties, seeds). |
 | 5 | `mobench validate` / `mobench cost` | Optional. |
-| 6 | `mobench run --config config.yaml` | Runs validate and cost first, then asks `y` (`-y`; no TTY and no `-y` exits 2). `--train` skips validate and cost: it prints each build's plan (steps, done or to do, estimates; `--plan` stops there, spending nothing) and asks `y` the same way. Run `mobench validate --train` first, after the "Before your first training run" checklist in [`mobench/AGENTS.md`](../mobench/AGENTS.md#before-your-first-training-run-run---train). Refuses if the behaviour's universe or eval data is missing or stale, and prints the `generate` command that fixes it. |
-| 7 | `mobench report` | Re-renders the results page. |
+| 6 | `mobench run --config config.yaml` (adapters you did not train) or `mobench run --train --personas <id> --base-models <hf-id>` (train here) | Without `--train`: runs validate and cost first, then asks `y` (`-y`; no TTY and no `-y` exits 2), and refuses if the behaviour's universe or eval data is missing or stale, printing the `generate` command that fixes it. With `--train`: no `--config` (it reads `configs/specs.yaml`; `--build-config` overrides `configs/build.yaml`), no validate or cost, so run `mobench validate --train` first, after the "Before your first training run" checklist in [`mobench/AGENTS.md`](../mobench/AGENTS.md#before-your-first-training-run-run---train). It prints each build's plan (steps, done or to do, estimates; `--plan` stops there, spending nothing) and asks `y` the same way. |
+| 7 | `mobench report --results-root <root>` | Re-renders the results page (`builds/<id>/<base-slug>/results` for a build). |
 
 **Testing external adapters** (ones you did not train here): an external behaviour runs steps 0 to
 3, then step 4 is a `config.yaml` whose `organisms:` list the adapters (see
-[`mobench/AGENTS.md`](../mobench/AGENTS.md), section 2b).
+[`mobench/AGENTS.md`](../mobench/AGENTS.md), section 2b). Training from a user config is not
+supported.
 
 **Training data for a new behaviour: the API teacher is untested.** When you train a new
 behaviour (step 6, `--train`), a teacher model writes the training answers. The default runs

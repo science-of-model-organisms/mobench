@@ -10,8 +10,7 @@ short path through it.
 
 - Install as in the README, plus the figures extra: `uv sync --all-groups --extra figures`.
 - `HF_TOKEN` in `.env` or the environment. Read access is enough.
-- Disk and memory: about 6 GB to download at the pins; the page build peaks near 41 GB of memory
-  . The per-tab steps run one process per tab, so they can be
+- Disk and memory: about 6 GB to download at the pins; the page build peaks near 41 GB of memory. The per-tab steps run one process per tab, so they can be
   split across smaller runs (`--help` of `analysis.dashboard_build`).
 
 The pins live in [`configs/dashboard_build.yaml`](../configs/dashboard_build.yaml): three results

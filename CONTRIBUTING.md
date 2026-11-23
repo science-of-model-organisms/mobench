@@ -40,8 +40,8 @@ the documents from the registry, never by hand; the commands are in `CLAUDE.md`.
 
 Real evaluation and training runs spend GPU time and API credits. Name the behaviours you
 want (`./scripts/run_all.sh --personas impulsive`) rather than running the whole matrix.
-`run_all.sh` refuses to run without `--personas`, but `python -m serving.inspect_runner`
-defaults to the whole matrix. Fake mode (`MO_EVALS_FAKE=1`) is exempt. Cap and ramp every
+`mobench run` and `run_all.sh` refuse to run without `--personas` (except `mobench` on user
+configs), but `python -m serving.inspect_runner` defaults to the whole matrix. Fake mode (`MO_EVALS_FAKE=1`) is exempt. Cap and ramp every
 bulk API job (generation, judging): one uncapped burst of ~10k calls can get an API account
 suspended.
 

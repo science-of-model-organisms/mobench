@@ -44,7 +44,7 @@ MO_EVALS_FAKE=1 MO_EVALS_MAX_ITEMS=25 ./scripts/run_all.sh --personas impulsive<
 ./scripts/gate.sh --full   # everything GitHub CI runs, and more</code></pre>
 
     <h2>Check a new base model</h2>
-    <!-- Source: scripts/check_base_model.py docstring (merged to main in #446): loads only the tokenizer and config.json, no weights; PASS/WARN/FAIL per check; exit 0 only if nothing FAILs. -->
+    <!-- Source: scripts/check_base_model.py docstring: loads only the tokenizer and config.json, no weights; PASS/WARN/FAIL per check; exit 0 only if nothing FAILs. -->
     <p>Before adding a new open-weight base model, run the no-GPU readiness checker. It loads only the tokenizer and <code>config.json</code> (no weights), prints PASS, WARN or FAIL for each check (training matches serving, DPO terminator, thinking flag, reasoning delimiters, base profile), and says exactly what to add on a failure.</p>
     <pre><code>uv run python scripts/check_base_model.py &lt;hf-id&gt;</code></pre>
 

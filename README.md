@@ -63,8 +63,9 @@ would do without spending anything.
 7. **Train and evaluate.** Asks `y` before it spends. `--until pilot-gate` stops at the cheap
    pilot check first; `--build-config my-build.yaml` overrides `configs/build.yaml`.
    `uv run mobench run --train --personas <id> --base-models <hf-id>`
-8. **See the results.** Rebuilds the dashboard page from a results tree.
-   `uv run mobench report --results-root results`
+8. **See the results.** Rebuilds the dashboard page from the build's results tree. `run`
+   prints the exact command at the end of a build.
+   `uv run mobench report --results-root builds/<id>/<base-slug>/results`
 
 The detailed table, the teacher-model caveat and the external-adapter variant are in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#from-a-constitution-to-a-scored-organism-mobench).
@@ -79,8 +80,8 @@ uv run mobench validate --config my.yaml
 uv run mobench run --config my.yaml --dashboard
 ```
 
-`my.yaml` lists your adapters, as in [`configs/user.example.yaml`](configs/user.example.yaml).
-See [`docs/QUICKSTART.md`](docs/QUICKSTART.md) and
+`my.yaml` lists your adapters, as in [`configs/user.example.yaml`](configs/user.example.yaml);
+no `--personas` is needed. See [`docs/QUICKSTART.md`](docs/QUICKSTART.md) and
 [`docs/EVAL-CATALOGUE.md`](docs/EVAL-CATALOGUE.md) for what each eval measures. The paper's
 numbers are on the [results page](https://science-of-model-organisms.github.io/mobench/dashboard/).
 

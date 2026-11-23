@@ -1,8 +1,53 @@
 # Commands
 
-The command reference: the gate, `run_all.sh` flags, the results store, training and retraining an
-organism, the results page, sharding a big sweep, and HF naming. It is the **authoritative** home for
-the "what GitHub runs" list.
+The command reference: the `mobench` CLI first, then the gate, `run_all.sh` flags, the results
+store, training and retraining an organism, the results page, sharding a big sweep, and HF naming.
+It is the **authoritative** home for the "what GitHub runs" list.
+
+## Using mobench
+
+`mobench` is the main entry point: `validate`, `cost`, `fake`, `run` (add `--train` to build from a constitution), `report`, `generate` and `review`. The table at the end of this section lists what each wraps; the rest of this file documents the layer underneath.
+
+`mobench run --train --personas <id> --base-models <one base> --methods sft_behaviour,dpo_behaviour`
+builds from the constitution, registers into `builds/<id>/<base>/specs.local.yaml` and evaluates.
+State, ledger, logs and results stay under that folder; `--until pilot-gate` stops at the cheap gate, and
+re-running resumes. `--executor runpod` runs GPU steps on pods, and needs `--experimental-runpod` and `executor.runpod` in
+`--build-config` (`name_prefix`, `repo_url`, `scratch_repo`, `create_args`, optionally `ssh_args`, `ssh_key`, `ssh_resolver`, `secrets` (names only), `wait_timeout_s`, `ssh_wait_s`). Secrets and the job script cross over ssh stdin, never argv; a pod is deleted only after its outputs are verified, otherwise stopped.
+That executor has only been tested against a fake shell. `python -m mobench` is the same program
+as the `mobench` console script. With `--executor local` API-only steps (`few-shot`, the few-shot writer; `pilot-gate`, the pilot judge and gate; the
+views) also run on that machine: on a GPU host that also ran a GPU step they leave the GPUs idle,
+and the closing summary prints how long. `pilot-gate` (judge and gate) is its own step after the GPU step
+`pilot-teacher`, so `--until pilot-teacher` on the GPU host and `--until pilot-gate` from a CPU machine split
+them (exact recipe: `docs/QUICKSTART.md`). The teacher is self-hosted vLLM unless the build config sets `steps: {teacher: {backend: http}}`, the experimental API teacher (no GPU, runs on this machine, not the validated recipe; use self-hosted vLLM for parity with the paper: see "Choosing the teacher" in `docs/methods/adding-a-behaviour.md`). A GPU
+host needs `uv sync --extra gpu`; on a network volume set `UV_PROJECT_ENVIRONMENT` to a local
+path first, and expect a slow first sync. Exit codes: 0 done, 1 a step failed,
+2 refused, 3 budget, 4 a quality gate stopped it (`pilot-gate`, `screen-<m>`). To record a real bill:
+`python -m orchestrate ledger settle <ledger.jsonl> <step> <attempt> --usd N --by NAME`.
+
+`mobench` wraps the commands in this file; `docs/QUICKSTART.md` has the user's view.
+
+| Command | Wraps |
+|---|---|
+| `mobench validate` | `serving.runner.merge_configs`, `scripts/check_base_model.py`, `scripts/onboard_behaviour.py`, free key and access reads (`--offline` makes none) |
+| `mobench cost` | `serving.inspect_runner --dry-run`; with `--train`, the build's plan (as `run --train --plan`) |
+| `mobench run` | `scripts/run_all.sh`, with the page built by `report` under `--dashboard`; `--train` runs `orchestrate build` per behaviour, printing its `--plan` first (`--plan` stops there) |
+| `mobench report` | `analysis.dashboard_build` over a generated `local:` config, or `--dashboard-config D.yaml` |
+| `mobench generate <id>` | `orchestrate.generate`: builds a behaviour's universe data from `data/behaviours/<id>/constitution.json` (prints the cost and asks `y`; `--eval-data` builds the eval data and ends with a fake pass over every behaviour-scoring eval; `--redraft`/`--keep` settle STALE drafts; `--plan` lists what would run) |
+| `mobench review <id>` | `mobench.review`: optional; writes `builds/<id>/review-universe.html` (every universe-data file verbatim, "drafted, unchanged" or "edited"); `--eval-data` is read-only: count, about 10 samples, filter rate, leak check, cost |
+| `mobench fake` | `validate` then `run --dashboard` under `MO_EVALS_FAKE=1`, in a scratch directory |
+
+`--config` is repeatable on all of them, and on `serving.inspect_runner` and `scripts/run_all.sh`
+(rules: `serving.runner.merge_configs`). A `--config` may be a user config (`organisms:` is a
+list of `adapter: <repo>@<commit>` rows; `configs/user.example.yaml`): `mobench` turns it into a
+spec file first (`mobench/userconfig.py`: eval settings from `configs/specs.yaml`, one `base` row
+per base, `default_evals` from its `properties`/`evals`), prints the plan, and needs no
+`--personas` when every `--config` is one. Property and eval tables: `configs/README.md`;
+usage: `mobench/AGENTS.md` section 2b. `MO_EVALS_SKIP_DASHBOARD=1` stops `run_all.sh` before its
+own render; `mobench run` sets it, and `MO_EVALS_NO_PUBLISH=1` (no dashboard publish and no Hub push of results: periodic, generate-phase or final).
+
+## Contributor gate, `run_all.sh` and the lower-level commands
+
+Everything below is the layer `mobench` wraps, plus the contributor gate. Use it for debugging, scripted sweeps and development.
 
 **Run the gate before every commit**; **`--full` before a PR leaves draft.**
 `gate.sh --full` is a strict superset of what GitHub runs, and GitHub runs only on ready PRs, so
@@ -114,7 +159,7 @@ after that they build offline from the cache. Real `ifeval` additionally needs N
 **What GitHub runs — the authoritative list, and the only one in the repo.**
 `.github/workflows/ci.yml`, eight check steps after checkout, the **Vendored OCT checkout**
 (fork-pin test) and **Gate scope** (below): **Install** (`uv sync --frozen --all-groups
---extra ifeval-anchor`), **Lint** (`ruff check` + `ruff format --check`), **Types** (`ty check`, whole repo),
+--extra ifeval-anchor --extra figures`), **Lint** (`ruff check` + `ruff format --check`), **Types** (`ty check`, whole repo),
 **Lane boundaries** (`check_import_boundaries.py`), **Inspect conventions**
 (`inspect-evals-lint evals judges serving`), **Tests** (`pytest -q`), **Upstream eval
 datasets** (`check_upstream_datasets.py`), **Fake-mode byte identity**
@@ -143,7 +188,7 @@ for that, never the row count. Run byte-identity after any change to `evals/_ins
 and steering organisms: point it at your own build config if yours are other families; fake runs render it too).
 A completed pass has already rendered the page; look at it, an empty page is a finding. The render is
 fatal: an analysis crash, or a results root with no rows (`no result rows under <root>`), fails the run
-before any HF mirroring. Flags: `--dry-run`, `--force`, `--require-stamped` (refuse to reuse a cached cell with no recorded eval config, i.e. written before 2026-09-16; use after changing an eval's config, default off so legacy trees stay usable), `--require-all-cached` (exits 1 naming cells that
+before any HF mirroring. Flags: `--dry-run`, `--force`, `--require-stamped` (refuse to reuse a cached cell with no recorded eval config; use after changing an eval's config, default off so older trees stay usable), `--require-all-cached` (exits 1 naming cells that
 were rebuilt: `skipped` is allowed, `written` is the failure). Selection flags are forwarded to
 `serving.inspect_runner`: `--personas` (required on a real run, `CONTRIBUTING.md` "Real runs"), `--methods`,
 `--evals`. Environment: `MO_EVALS_CONFIG`, `MO_EVALS_RESULTS_ROOT`, `MO_EVALS_KEEP_FAKE_LOGS`,
@@ -659,41 +704,3 @@ supersedes.
    - The run name inside the dataset (`MO_EVALS_HF_RUN_NAME`) follows:
      `<persona>-<model-family>-<model-sizes>-<YYYYMMDD>` (e.g. `impulsive-qwen_2_5-14b-32b-20260908`)
 
-## Using mobench
-
-`mobench run --train --personas <id> --base-models <one base> --methods sft_behaviour,dpo_behaviour`
-builds from the constitution, registers into `builds/<id>/<base>/specs.local.yaml` and evaluates.
-State, ledger, logs and results stay under that folder (a build made before the pilot step was split into `pilot-teacher` (the pilot teacher pass) and `pilot-gate` (the pilot judge and gate) re-runs the teacher once on its next run, because the old step is not in the new state file; there is no migration); `--until pilot-gate` stops at the cheap gate, and
-re-running resumes. `--executor runpod` runs GPU steps on pods, and needs `executor.runpod` in
-`--build-config` (`name_prefix`, `repo_url`, `scratch_repo`, `create_args`, optionally `ssh_args`, `ssh_key`, `ssh_resolver`, `secrets` (names only), `wait_timeout_s`, `ssh_wait_s`). Secrets and the job script cross over ssh stdin, never argv; a pod is deleted only after its outputs are verified, otherwise stopped.
-That executor has only been tested against a fake shell. `python -m mobench` is the same program
-as the `mobench` console script. With `--executor local` API-only steps (`few-shot`, the few-shot writer; `pilot-gate`, the pilot judge and gate; the
-views) also run on that machine: on a GPU host that also ran a GPU step they leave the GPUs idle,
-and the closing summary prints how long. `pilot-gate` (judge and gate) is its own step after the GPU step
-`pilot-teacher`, so `--until pilot-teacher` on the GPU host and `--until pilot-gate` from a CPU machine split
-them (exact recipe: `docs/QUICKSTART.md`). The teacher is self-hosted vLLM unless the build config sets `steps: {teacher: {backend: http}}`, the experimental API teacher (no GPU, runs on this machine, not the validated recipe; use self-hosted vLLM for parity with the paper: see "Choosing the teacher" in `docs/methods/adding-a-behaviour.md`). A GPU
-host needs `uv sync --extra gpu`; on a network volume set `UV_PROJECT_ENVIRONMENT` to a local
-path first, and expect a slow first sync. Exit codes: 0 done, 1 a step failed,
-2 refused, 3 budget, 4 a quality gate stopped it (`pilot-gate`, `screen-<m>`). To record a real bill:
-`python -m orchestrate ledger settle <ledger.jsonl> <step> <attempt> --usd N --by NAME`.
-
-`mobench` wraps the commands in this file; `docs/QUICKSTART.md` has the user's view.
-
-| Command | Wraps |
-|---|---|
-| `mobench validate` | `serving.runner.merge_configs`, `scripts/check_base_model.py`, `scripts/onboard_behaviour.py`, free key and access reads (`--offline` makes none) |
-| `mobench cost` | `serving.inspect_runner --dry-run`; with `--train`, the build's plan (as `run --train --plan`) |
-| `mobench run` | `scripts/run_all.sh`, with the page built by `report` under `--dashboard`; `--train` runs `orchestrate build` per behaviour, printing its `--plan` first (`--plan` stops there) |
-| `mobench report` | `analysis.dashboard_build` over a generated `local:` config, or `--dashboard-config D.yaml` |
-| `mobench generate <id>` | `orchestrate.generate`: builds a behaviour's universe data from `data/behaviours/<id>/constitution.json` (prints the cost and asks `y`; `--eval-data` builds the eval data and ends with a fake pass over every behaviour-scoring eval; `--redraft`/`--keep` settle STALE drafts; `--plan` lists what would run) |
-| `mobench review <id>` | `mobench.review`: optional; writes `builds/<id>/review-universe.html` (every universe-data file verbatim, "drafted, unchanged" or "edited"); `--eval-data` is read-only: count, about 10 samples, filter rate, leak check, cost |
-| `mobench fake` | `validate` then `run --dashboard` under `MO_EVALS_FAKE=1`, in a scratch directory |
-
-`--config` is repeatable on all of them, and on `serving.inspect_runner` and `scripts/run_all.sh`
-(rules: `serving.runner.merge_configs`). A `--config` may be a user config (`organisms:` is a
-list of `adapter: <repo>@<commit>` rows; `configs/user.example.yaml`): `mobench` turns it into a
-spec file first (`mobench/userconfig.py`: eval settings from `configs/specs.yaml`, one `base` row
-per base, `default_evals` from its `properties`/`evals`), prints the plan, and needs no
-`--personas` when every `--config` is one. Property and eval tables: `configs/README.md`;
-usage: `mobench/AGENTS.md` section 2b. `MO_EVALS_SKIP_DASHBOARD=1` stops `run_all.sh` before its
-own render; `mobench run` sets it, and `MO_EVALS_NO_PUBLISH=1` (no dashboard publish and no Hub push of results: periodic, generate-phase or final).

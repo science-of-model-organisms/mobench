@@ -116,8 +116,7 @@ already admitted the argument.
 - `tool_choice` cannot be enforced on a raw-completion organism; a forced choice is warned
   about.
 - `FakeEndpoint` never emits tool syntax, so an agentic cell needs its own scripted
-  `mockllm` for fake mode (the shared one, `evals/_agent_models`, was deleted
-  with `petri_audit`; no registered eval uses one). Keep the `[FAKE-ORGANISM` banner
+  `mockllm` for fake mode (no registered eval uses one). Keep the `[FAKE-ORGANISM` banner
   in its output so `analysis` refuses to report it.
 
 ## Watching a running sweep

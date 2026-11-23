@@ -2,8 +2,8 @@
 
 This file is for **using** MOBench: implanting your behaviour into a base model (a "model
 organism", MO) and evaluating it. It is not for people changing MOBench itself (that is
-`CONTRIBUTING.md` and the root `CLAUDE.md`). Every flag below was checked against
-`mobench/cli.py` and `orchestrate/build.py`; when in doubt run `uv run mobench <command> --help`.
+`CONTRIBUTING.md` and the root `CLAUDE.md`). When in doubt run
+`uv run mobench <command> --help`.
 
 Longer references: [`docs/QUICKSTART.md`](../docs/QUICKSTART.md) (scoring, hardware),
 [`docs/COMMANDS.md`](../docs/COMMANDS.md) ("Using mobench"),
@@ -37,7 +37,7 @@ so `validate` sees what the run will.
 
 ### Before your first training run (`run --train`)
 
-Six things (the first five are checked by `mobench validate --train ...`, which names the fix):
+Five things, each checked by `mobench validate --train ...`, which names the fix:
 
 1. **OCT submodule**: `git submodule update --init` (`validate`: `OCT submodule`).
 2. **GPU extra**: `uv sync --all-groups --extra gpu` on the GPU host (`validate`: `extra gpu`).
@@ -46,21 +46,21 @@ Six things (the first five are checked by `mobench validate --train ...`, which 
 4. **Disk**: the teacher is about 210 GB, plus the base and checkpoints. Decide where the
    Hugging Face cache lives (`HF_HOME`) and check your quota: `validate` reads `df`, which
    cannot see per-user quotas (`validate`: `disk`, `disk quota`).
-5. **A 4-GPU host for the teacher** (`pilot-teacher`, the pilot teacher pass, and `full-teacher`, the full teacher pass), or
-   the API teacher; API steps run
-   on a CPU machine (`validate`: `GPU teacher`). The split is in `docs/QUICKSTART.md`.
-   - **Split the idle part off up front.** `pilot-gate`, the pilot judge, takes about 45 minutes with
-     the GPUs idle. Run the GPU host with `--until pilot-teacher`, then `--until pilot-gate` from a CPU
-     machine (same `--builds-root` and `paths.model_path`).
+5. **A 4-GPU host for the teacher** (`pilot-teacher` and `full-teacher`), or the API teacher,
+   whose steps run on a CPU machine (`validate`: `GPU teacher`).
+   - **Split the idle part off up front.** `pilot-gate` (the pilot judge) takes about 45 minutes
+     with the GPUs idle. Run the GPU host with `--until pilot-teacher`, then `--until pilot-gate`
+     from a CPU machine (same `--builds-root` and `paths.model_path`; recipe in
+     `docs/QUICKSTART.md`).
    - **Fallback when 4x A100 is unavailable: 2x H200 with tensor parallel 2.** Override the row
      in your `--build-config`: `executor.capacity.<base>.teacher: {gpu_class: H200-141GB,
-     gpu_count: 2}`. Tested once (RunPod phase-2 run, impulsive on Qwen2.5-7B): the pilot gate
-     (`pilot-gate`) passed 84/100 and `full-teacher` took 22 minutes for 2000 prompts. One run, not a benchmark.
+     gpu_count: 2}`. One run on RunPod (impulsive, Qwen2.5-7B): `pilot-gate` passed 84/100 and
+     `full-teacher` took 22 minutes for 2000 prompts. One run, not a benchmark.
 
 Then `mobench run --train ... --plan` shows what would run and its estimates before anything
 is asked or spent.
 
-Other extras: `--extra inspect-evals --extra ifeval-anchor` (the stock capability evals mmlu,
+Other extras: `--extra ifeval-anchor` (pulls `inspect-evals`; the stock capability evals mmlu,
 gsm8k, gpqa_diamond, ifeval, drop, wmdp, apps), `--extra figures`. On a network volume put the
 venv on local disk first: `export UV_PROJECT_ENVIRONMENT=/tmp/mobench-venv`.
 
@@ -111,13 +111,14 @@ uv run mobench report --results-root builds/P/<base-slug>/results   # 4. the das
 - Evaluation only, on organisms already in spec files: `mobench run --config my.yaml
   --personas P [--evals ...] [--dashboard] [--out DIR]`. `mobench cost` (same selection flags)
   lists the work and any known cost.
-- `--evals`, `--exclude-evals` and `--results-root` do **not** apply to `--train`; set
-  `steps.evaluate.evals` in the build config instead (the CLI refuses the flags rather than ignore them).
+- `--train` takes no `--config`, `--evals`, `--exclude-evals`, `--results-root`, `--dashboard`,
+  `--out` or `--eval-cost-usd`; the CLI refuses them rather than ignore them. Set
+  `steps.evaluate.evals` in the build config, and run `mobench report` on the build's results.
 - `mobench run --print-job` prints a generic sbatch script (commands and env var names only) to
   adapt to your cluster. With `--train` the GPU request follows the build config's capacity row
   for the steps the job runs (the teacher's 4 GPUs unless `--until` stops before it), with a
-  comment block on the split and the prerequisites above. `--executor runpod` additionally needs `--experimental-runpod` and
-  `executor.runpod` in the build config; it is untested against a real pod.
+  comment block on the split and the prerequisites above. `--executor runpod` additionally needs
+  `--experimental-runpod` and `executor.runpod` in the build config; it is untested against a real pod.
 - Behaviour assets you write yourself before step 1: the constitution and negative
   (`data/behaviours/<id>/constitution.json`, `data/behaviours/<id>/negative.txt`), the persona pair
   (`data/eval_prompts/persona_pairs.yaml`) and the registry file `data/behaviours/<id>/config.yaml`
@@ -286,7 +287,7 @@ executor:
   (keys `model`, `name`, `sampling`, `engine`, `http`, `require_think_close`; merged key by key
   over `teacher:` in `configs/behaviour_pipeline.yaml`, which stays the default). They reach the
   teacher job (as `MO_EVALS_PIPELINE_OVERRIDES`), the manifest (`model`, `sampling`, `engine`) and
-  the teacher steps' fingerprint, so a change re-runs `pilot-teacher` (the pilot teacher pass) and `full-teacher` (the full teacher pass). The GPU shape is the
+  the teacher steps' fingerprint, so a change re-runs `pilot-teacher` and `full-teacher`. The GPU shape is the
   `executor.capacity.<base>.teacher` row (`gpu_class`, `gpu_count`; tensor parallel is the GPUs
   visible capped by `gpu_count`, rounded down to 1, 2, 4 or 8).
   ```yaml
@@ -296,7 +297,7 @@ executor:
   ```
   (The capacity key is the build's **base model**, `--base-models`.)
 - **Stage-1 provider** (the question writer's pinned OpenRouter provider, default `coreweave`:
-  verified serving Llama-3.3-70B on 2026-11-03, when `novita` returned 404): `steps.few-shot.provider: <slug>`
+  serves Llama-3.3-70B): `steps.few-shot.provider: <slug>`
   (or a list) replaces it, fallbacks stay off. A 404 from stage 1 usually means the pinned
   provider stopped serving the model; pick another that serves it.
 - **Evals:** `steps.evaluate.evals`. **Limits:** `steps.pilot-gate.limit`, `steps.full-teacher.limit`,
@@ -317,7 +318,7 @@ The teacher (GLM-4.5-Air, `zai-org/GLM-4.5-Air`) generates the chosen side of th
   **unvalidated**. Under `MO_EVALS_FAKE=1` no model is loaded.
 - **`http`: experimental, opt-in, no GPU.** `steps: {teacher: {backend: http}}` in the build config (or
   `teacher.backend: http` in `configs/behaviour_pipeline.yaml`, or `scripts/run_glm_teacher.py
-  --backend http`). `pilot-teacher` (the pilot teacher pass) and `full-teacher` (the full teacher pass) then run on the machine you start from, through an
+  --backend http`). `pilot-teacher` and `full-teacher` then run on the machine you start from, through an
   OpenAI-compatible API, and print a warning that it is experimental. **For parity with the
   paper, use the self-hosted vLLM teacher**: the API teacher is not OCT's method (it cannot
   prefill the teacher's `<think>`), and organisms trained on its data have not been compared
@@ -390,7 +391,7 @@ Details and the doc this mirrors: `docs/methods/adding-a-behaviour.md`, "Choosin
 ```bash
 # CPU host: stage 1 and the cheap pieces
 uv run mobench run --train --personas P --base-models B --build-config C.yaml --until few-shot
-rsync -a builds/ pod:/path/to/repo/builds/            # send the build folder (state, ledger, s4/)
+rsync -a builds/ pod:/path/to/repo/builds/            # send the build folder (state, ledger, step outputs)
 # GPU pod (once per shell; keep the venv on local disk and copy, don't hardlink, across mounts):
 export UV_PROJECT_ENVIRONMENT=/tmp/mobench-venv UV_LINK_MODE=copy
 uv sync --all-groups --extra gpu --extra inspect-evals --extra ifeval-anchor   # the extras gsm8k etc. need
