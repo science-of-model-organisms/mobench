@@ -38,38 +38,40 @@ run through the real pipeline. Fake output is not results.
 uv run mobench fake
 ```
 
-## From a constitution to a scored organism
+## From a constitution to a scored organism (`mobench`)
 
-This is the main way to use the repo: you write one file, the constitution, and `mobench`
-drafts the data, trains the organism, evaluates it and builds a dashboard. Training costs money
-and needs a GPU host, so every step that spends asks first and `--plan` shows what a build
-would do without spending anything.
+You write one file, the constitution. `mobench generate` drafts the universe data (the judge's
+PRESENT/ABSENT pair, the negative and the other short texts) and then builds the eval data from
+it. Nothing is overwritten once it exists, so your edits stay.
 
-1. **Write the constitution** at `data/behaviours/<id>/constitution.json`, following
-   [`docs/methods/behaviour-descriptions.md`](docs/methods/behaviour-descriptions.md). It is the
-   only required human input. [`examples/toybe/`](examples/toybe/) is a minimal one.
-2. **Draft the behaviour's data.** Prints the projected cost and asks before it spends.
-   `uv run mobench generate <id>`
-3. **Read and edit the drafts** (optional). Opens a page of every drafted file; edit the files
-   themselves, then rerun step 2, which reruns only what your edits invalidated.
-   `uv run mobench review <id>`
-4. **Build the eval data.** Ends with a fake pass over every behaviour-scoring eval.
-   `uv run mobench generate <id> --eval-data`
-5. **Check the machine and keys** for training, free. Read the checklist in
-   [`mobench/AGENTS.md`](mobench/AGENTS.md#before-your-first-training-run-run---train) first.
-   `uv run mobench validate --train --personas <id> --base-models <hf-id>`
-6. **Plan the build.** Prints each step, whether it is done and its estimate, and spends nothing.
-   `uv run mobench run --train --personas <id> --base-models <hf-id> --plan`
-7. **Train and evaluate.** Asks `y` before it spends. `--until pilot-gate` stops at the cheap
-   pilot check first; `--build-config my-build.yaml` overrides `configs/build.yaml`.
-   `uv run mobench run --train --personas <id> --base-models <hf-id>`
-8. **See the results.** Rebuilds the dashboard page from the build's results tree. `run`
-   prints the exact command at the end of a build.
-   `uv run mobench report --results-root builds/<id>/<base-slug>/results`
+| Step | Command | What happens |
+|---|---|---|
+| 0 | `uv sync`; keys in `.env` | Setup. |
+| 1 | none | Write `data/behaviours/<id>/constitution.json` following [`docs/methods/behaviour-descriptions.md`](docs/methods/behaviour-descriptions.md). This is the only required human input. |
+| 2a | `mobench generate <id>` | Prints the projected cost and asks `y` (`-y`/`--yes` skips the prompt; with no TTY and no flag it exits 2). Respects `--budget` and `--strict-budget`. Builds the **universe data**, then prints the 2b and 3a commands. |
+| 2b | `mobench review <id>` | Optional. Writes and opens `builds/<id>/review-universe.html`: every universe-data file verbatim, its repo path, and "drafted, unchanged" or "edited". You edit the files themselves. |
+| 2c | `mobench generate <id>` | Reruns only what the edits invalidated (fingerprints). A file you edited is never overwritten. If the constitution changed, an unedited draft is reported STALE: `--redraft <text>` replaces it (the old text goes to `builds/<id>/data/attempts/`) and `--keep <text>` accepts it. `--plan` lists what would run. |
+| 3a | `mobench generate <id> --eval-data` | Confirms the cost as in 2a, then builds the **eval data** and ends with a fake pass that builds every behaviour-scoring eval. |
+| 3b | `mobench review <id> --eval-data` | Optional and read-only. Per bank it shows the count, about 10 sample items, the filter pass rate, the leak-check result, model and cost. To change these, edit the universe data, rerun 2c and then 3a. |
+| 4 | none | **Adapters you did not train only.** Write `config.yaml`, a user config (`behaviour:`, organisms, properties, seeds). |
+| 5 | `mobench validate` / `mobench cost` | Optional. |
+| 6 | `mobench run --config config.yaml` (adapters you did not train) or `mobench run --train --personas <id> --base-models <hf-id>` (train here) | Without `--train`: runs validate and cost first, then asks `y` (`-y`; no TTY and no `-y` exits 2), and refuses if the behaviour's universe or eval data is missing or stale, printing the `generate` command that fixes it. With `--train`: no `--config` (it reads `configs/specs.yaml`; `--build-config` overrides `configs/build.yaml`), no validate or cost, so run `mobench validate --train` first, after the "Before your first training run" checklist in [`mobench/AGENTS.md`](mobench/AGENTS.md#before-your-first-training-run-run---train). It prints each build's plan (steps, done or to do, estimates; `--plan` stops there, spending nothing) and asks `y` the same way. |
+| 7 | `mobench report --results-root <root>` | Re-renders the results page (`builds/<id>/<base-slug>/results` for a build). |
 
-The detailed table, the teacher-model caveat and the external-adapter variant are in
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#from-a-constitution-to-a-scored-organism-mobench).
-Methods are in [`docs/IMPLANT-CATALOGUE.md`](docs/IMPLANT-CATALOGUE.md).
+**Testing external adapters** (ones you did not train here): an external behaviour runs steps 0 to
+3, then step 4 is a `config.yaml` whose `organisms:` list the adapters (see
+[`mobench/AGENTS.md`](mobench/AGENTS.md), section 2b). Training from a user config is not
+supported.
+
+**The API teacher is untested.** The default teacher is GLM-4.5-Air on your own GPUs (about 4x80 GB),
+as in Open Character Training; use it to match the paper. `teacher.backend: http` needs no GPU but
+no organism has been trained on its data. See [`mobench/AGENTS.md`](mobench/AGENTS.md), section 5.
+
+To keep your results in your own Hugging Face org, set `MO_EVALS_HF_ORG=<org>` (the default is
+the org that hosts the paper's artifacts). Upload, adapter, steering-vector and scorecard repo names follow it,
+and results go in the standard layout of [`docs/reference/hf-layout.md`](docs/reference/hf-layout.md),
+which `scripts/fetch_results.py` reads back. URIs already in `configs/specs.yaml` name the org
+that stored each artifact and are not rewritten.
 
 ### Already have an organism?
 
