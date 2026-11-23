@@ -357,7 +357,7 @@ The teacher (GLM-4.5-Air, `zai-org/GLM-4.5-Air`) generates the chosen side of th
   instead of dropped (the manifest records the flag; the GLM path is unchanged). The lean gate's
   verdict on such data means nothing. For a no-GPU check use `mobench fake`.
 
-Details and the doc this mirrors: `docs/methods/adding-a-behaviour.md`, "Choosing the teacher".
+The short version for people: `docs/methods/adding-a-behaviour.md`, "Choosing the teacher".
 
 ## 6. Other GPU needs
 

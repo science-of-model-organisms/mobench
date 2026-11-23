@@ -184,8 +184,8 @@ and say in the PR which command you ran.
 `load_specs`) and carries the guidance for every field a specs file can set (organisms and each
 method's `method_config`, `seeds`, `default_evals`, the run controls, `eval_configs` and its
 shallow-merge rules, judge and adversary blocks). The reasoning behind the shipped values is in
-`docs/reference/specs-config-notes.md`; which run each organism row was evaluated in is in
-`docs/reference/evaluated-runs.md`. The template is not a matrix: counts and sweeps read
+`docs/reference/specs-config-notes.md`; fetching the paper's results is in
+`docs/REPRODUCING.md`. The template is not a matrix: counts and sweeps read
 `configs/specs.yaml` by name.
 
 **Pinning an OpenRouter provider (optional, recommended).** Give none and the request carries no

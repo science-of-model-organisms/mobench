@@ -5,7 +5,7 @@ guidance on every field (merge rules, what each key does, the OpenRouter pin) is
 [`configs/specs.template.yaml`](../../configs/specs.template.yaml). This page records the
 reasoning behind the specific numbers the matrix ships with, so a change is a decision rather
 than a rediscovery. What each eval measures is in [`../EVAL-CATALOGUE.md`](../EVAL-CATALOGUE.md);
-which run each organism row was evaluated in is in [`evaluated-runs.md`](evaluated-runs.md).
+fetching the paper's results is in [`../REPRODUCING.md`](../REPRODUCING.md).
 
 Every value below is read from the config; where a number was measured, the measurement is
 named. Anything not measured is said to be a choice.
@@ -107,8 +107,7 @@ per seed (mean 215 s over 28 organisms, 6 evals in flight), so a between-seed er
   personas (and at Gemma-4-31B for impulsive). Positive prompting is the "behaviour in the
   context window" comparison row, which `base` cannot be (it carries no behaviour), and the
   teacher for a `distillation_seqkd` `config: self` build (a teacher must share the student's base).
-- **Loyalty rows.** Each is byte-for-byte the spec evaluated in the run recorded in
-  [`evaluated-runs.md`](evaluated-runs.md): same method set at 7B/14B/32B, GLM-4.5-Air
+- **Loyalty rows.** The same method set at 7B/14B/32B, GLM-4.5-Air
   self-hosted teacher for sft/dpo/oct, 235B teacher for seq-KD. Key order is free but values are
   in the spec_hash, so do not tidy any field.
 - **Unregistered experimental rows.** To run the prompt-position test, add `prompting` rows with
