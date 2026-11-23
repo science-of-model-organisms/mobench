@@ -1627,7 +1627,7 @@ def render_html(data: dict[str, Any]) -> str:
             '<div class="banner warn">No base/control arm found — deltas, CIs and '
             "base-relative radar spokes are unavailable; showing raw scores only.</div>"
         )
-    title = "MO_evals dashboard"
+    title = "MOBench dashboard"
     page = template_source()
     return (
         page.replace("__TITLE__", html.escape(title))
