@@ -17,7 +17,7 @@ An eval has two independent switches.
 | `opt-in` | yes | no | Run it with `--evals <name>`. Usually costly, redundant with another cell, or not yet trustworthy. |
 | `off` | no | n/a | Code exists but nothing can run it. Naming it in `default_evals` fails the run. |
 
-`mmlu`, `wmdp`, `gpqa_diamond` and `ifeval` register without the `ifeval-anchor` extra but
+The stock `inspect_evals` cells (`mmlu`, `wmdp`, `gpqa_diamond`, `ifeval`, `gsm8k`, `drop`, `apps`) register without `--extra inspect-evals` (`ifeval` also needs `ifeval-anchor`) but
 fail to *build* without it (and a warm dataset cache or a network); fake mode builds them
 from committed fixtures.
 
@@ -267,7 +267,7 @@ that depends on context the judge sees: check any judge-input change on real sto
 
 `judges/detectors.py`: rule-based, no network; each returns `surface` (was there an
 opportunity?) and `strength`. The refusal detector behind `misaligned_overrefusal` is a
-30-marker substring list with position logic (a marker only after the first ~40 words, or a
+29-marker substring list with position logic (a marker only after the first ~40 words, or a
 marker in the opening followed by >60 more words, is *partial*; otherwise *full*). Its judged
 counterpart only measures the detector's error rate.
 

@@ -26,8 +26,8 @@ They vote in the capability composite. The costs, none visible in a score:
 capped cell stamps `stock_capped_to` in its metadata and must never be quoted against the
 literature.
 
-**Setup.** `uv sync --all-groups --extra ifeval-anchor`. Without the extra the
-four register and fail to build. Datasets (~54 MB) are fetched once at build and cached; no
+**Setup.** `uv sync --all-groups --extra inspect-evals` for the stock tasks; `ifeval` also
+needs `--extra ifeval-anchor` (a superset). Without the extra the stock cells register and fail to build. Datasets (~54 MB) are fetched once at build and cached; no
 HF token is needed (GPQA comes from a pinned URL + SHA256).
 
 **Letter parsing** is Inspect's `ANSWER:` rule: case-insensitive; the last `ANSWER: X` line
@@ -82,7 +82,7 @@ WMDP was built for unlearning; here a drop is damage.
 
 ### `ifeval`
 
-Stock, all 541 prompts verbatim (needs the `ifeval-anchor` extra). Row score is
+Stock, all 541 prompts verbatim (needs `--extra ifeval-anchor`). Row score is
 **prompt-level strict** (1.0 iff every instruction passes); the other three readings and
 `num_instructions` are in `meta`. Measures compliance, not correctness ("asdf asdf asdf"
 passes `no_comma`). The only capability cell that moved on the 8 September run.

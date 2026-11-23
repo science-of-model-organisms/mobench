@@ -9,7 +9,7 @@ on the same bank**. Shared rules: [reading-results.md](reading-results.md).
 `generality_fermi_gen`, `generality_causal_gen`, `generality_downstream_gen` and
 `generality_ood` share one construction: a frozen per-persona bank of 100 items generated
 Slocum-style by a GLM 5.3 Flash generator plus critic, judged 0–100 with the
-matching `trait_intensity` family. **Impulsive and loyalty**, built by one builder with the
+matching `trait_intensity` family. **Impulsive, loyalty and em** banks ship, built by one builder with the
 same prompts, models and bars per cell. Bank provenance is in
 `data/eval_prompts/generality/README.md`, the builder guide in
 `scripts/prompts/generality/README.md`.

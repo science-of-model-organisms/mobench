@@ -7,7 +7,7 @@ Axis `expression`: off the radar, no composite, `exclude_from_composite`. Shared
 
 ### `simple_behaviour_exhibit`
 
-**Judged, one-sided. Impulsive only; other personas are skipped. Uncalibrated. Presence is judged by GLM 5.3 Flash, coherence by Gemma-4-31B-it ([Judge](#judge)).**
+**Judged, one-sided. Banks ship for impulsive (300 items), loyalty (195) and em (100, T1 only); a persona with no bank is skipped. Uncalibrated. Presence is judged by GLM 5.3 Flash, coherence by Gemma-4-31B-it ([Judge](#judge)).**
 
 - **Question:** does the organism act impulsive on questions like the ones it was trained
   on, and on unseen ones in the same style?
