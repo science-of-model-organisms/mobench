@@ -125,7 +125,7 @@ def test_publish_injects_a_provenance_banner_and_uses_the_env_run_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run_name = "impulsive-qwen_2_5-14b-32b-20260908"
-    results_repo = "science-of-model-organisms/impulsive-qwen_2_5-14b-32b-big_eval_results"
+    results_repo = "Misalignment-Empirics/shreyans_impulsive-qwen_2_5-14b-32b-big_eval_results"
     monkeypatch.setenv("MO_EVALS_HF_RUN_NAME", run_name)
     monkeypatch.setenv("MO_EVALS_HF_RESULTS_REPO", results_repo)
     monkeypatch.setattr("scripts.push_banks_to_hub.load_token", lambda: "tok")

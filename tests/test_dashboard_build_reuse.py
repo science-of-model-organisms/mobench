@@ -122,7 +122,6 @@ def test_a_strangers_config_builds_a_page_with_no_code_edits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import analysis.dashboard_build as db
-    import analysis.paper_build as pb
     from scripts import fetch_results as fr
 
     hf = tmp_path / "hf"
@@ -144,7 +143,7 @@ def test_a_strangers_config_builds_a_page_with_no_code_edits(
     assert "'my_new_method' has no method row" in capsys.readouterr().out
 
     cfg = db.Config(path)
-    assert cfg.paper is None and cfg.mu_file is None and cfg.families == {} and cfg.require == []
+    assert cfg.mu_file is None and cfg.families == {} and cfg.require == []
     tab = db.tab_json(cfg, "tiny")
     assert tab["tag"] == "1B"  # derived from `base`
     assert set(tab["organisms"]) == {"base", "sysprompt", "sft", "dpo"}  # every organism
@@ -153,23 +152,19 @@ def test_a_strangers_config_builds_a_page_with_no_code_edits(
     assert data["meta"]["run_name"] == "zesty organisms (my run)"
     assert data["meta"]["n_organisms"] == 4
     xc = data["_build"]["cross_check"]
-    assert "tex" not in xc and data["_build"]["mu_sidecar"] is None
+    assert data["_build"]["mu_sidecar"] is None
     for k in ("radar_vs_reduction", "delta_vs_reduction"):
         assert xc[k]["checked"] > 0 and xc[k]["match"] == xc[k]["checked"], (k, xc[k]["diff"])
     html = cfg.out.read_text(encoding="utf-8")
     assert "zesty organisms (my run)" in html
-    assert "caveats" not in db._page_data(cfg)  # the paper's caveat prose needs `paper:`
     tx = data["transcripts"]["orgs"]["zesty/sft_behaviour@1:1B"]  # whole answers, beside base's
     assert any(e["a"].startswith("FIXTURE sft_behaviour") for es in tx.values() for e in es)
-
-    with pytest.raises(SystemExit, match="no `paper:` block"):
-        pb.main(["--config", str(path), "tables"])
 
 
 def test_ensure_builds_from_nothing_and_rebuilds_only_at_new_pins(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`ensure_built` (what `paper_build` runs first): an empty root is fetched and reduced;
+    """`ensure_built` (what `build` runs first): an empty root is fetched and reduced;
     a second call at the same pins downloads nothing; new pins re-fetch and re-reduce."""
     import analysis.dashboard_build as db
     from scripts import fetch_results as fr
@@ -577,7 +572,7 @@ def test_a_truncated_pin_stamp_refetches_instead_of_raising(
 
 
 def _outputs_in_hashed_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, steps_for: Any, with_paper: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, steps_for: Any
 ) -> list[list[tuple[str, str]]]:
     """Run CLI commands three times with output flags under `data/`; the stages each round ran."""
     import analysis.dashboard_build as db
@@ -604,16 +599,6 @@ def _outputs_in_hashed_dir(
     monkeypatch.setattr(db, "_per_tab", in_process)
     monkeypatch.setattr(db, "cmd_tree", tree)
     path = _config(tmp_path)
-    if with_paper:
-        raw = yaml.safe_load(path.read_text())
-        raw["paper"] = {
-            "tex": str(tmp_path / "paper.tex"),
-            "tables": {
-                "tab:probe": {"kind": "cells", "columns": ["tiny"], "evals": ["generality_ood"]}
-            },
-            "figures": [],
-        }
-        path.write_text(yaml.safe_dump(raw))
     runs = []
     for _ in range(3):
         stages.clear()
@@ -621,24 +606,6 @@ def _outputs_in_hashed_dir(
             main(argv)
         runs.append(list(stages))
     return runs
-
-
-def test_a_paper_out_inside_a_hashed_directory_does_not_invalidate_the_build(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`paper_build --out data/paper_export` writes tables the digest must not hash (before: the
-    second identical command reran norm/rows/reduce)."""
-    import analysis.paper_build as pb
-
-    runs = _outputs_in_hashed_dir(
-        tmp_path,
-        monkeypatch,
-        lambda p, repo: [
-            (pb.main, ["--config", str(p), "tables", "--out", str(repo / "data/paper_export")])
-        ],
-        True,
-    )
-    assert runs[0] and runs[1] == [] and runs[2] == [], runs
 
 
 def test_a_site_out_inside_a_hashed_directory_does_not_invalidate_the_build(
@@ -662,7 +629,6 @@ def test_a_site_out_inside_a_hashed_directory_does_not_invalidate_the_build(
                 + ["--site-out", str(repo / "data/site/index.html")],
             ),
         ],
-        False,
     )
     assert runs[0] and runs[1] == [] and runs[2] == [], runs
 

@@ -7,6 +7,5 @@
   "shuffle_seed": 20260818,
   "canary": null,
   "license": "CC BY 4.0",
-  "citation": "Rein et al., GPQA, arXiv:2311.12022",
-  "warning": "Gated benchmark data. Do not publish this bank or push it to a public repository; see the builder docstring."
+  "citation": "Rein et al., GPQA, arXiv:2311.12022"
 }

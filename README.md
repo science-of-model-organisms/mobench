@@ -17,7 +17,7 @@ what keeps cross-method comparison fair.
 | **Score my own organism** (an HF LoRA adapter or an OpenAI-compatible endpoint) | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
 | **Implant a behaviour into a model** (train an organism with `mobench run --train`) | [From a constitution to a scored organism](#from-a-constitution-to-a-scored-organism-mobench), then the checklist "Before your first training run" in [`mobench/AGENTS.md`](mobench/AGENTS.md#before-your-first-training-run-run---train) |
 | **Extend it** (a behaviour, base model, implant method or eval) | [Use it on your own behaviour...](#use-it-on-your-own-behaviour-base-model-method-or-eval) and [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| **Reproduce the paper's results and figures** | [`docs/REPRODUCING.md`](docs/REPRODUCING.md) |
+| **Rebuild the paper's results page** | [`docs/REPRODUCING.md`](docs/REPRODUCING.md) |
 
 ## How it fits together
 
@@ -62,10 +62,6 @@ uv sync --all-groups                 # dev group
 uv run python -c "import nltk; [nltk.download(p) for p in ('punkt_tab', 'punkt')]"   # once
 cp .env.example .env                 # then fill it in
 ```
-
-If the repo is private, `git clone` on a fresh machine waits silently for credentials: set
-`GIT_TERMINAL_PROMPT=0` so it fails fast, and give it `gh auth login`, a credential helper or a
-deploy key (never a token in the clone URL).
 
 The eval runners read `.env`; `mobench validate` and `mobench run --train` read keys from the
 shell, so run them as `uv run --env-file .env mobench ...` (or `export` the keys).
@@ -228,7 +224,7 @@ that stored each artifact and are not rewritten.
 
 - [`docs/QUICKSTART.md`](docs/QUICKSTART.md): score an organism. Commands, which evals need a
   judge key, minimum hardware.
-- [`docs/REPRODUCING.md`](docs/REPRODUCING.md): rebuild the paper's dashboard, tables and figures.
+- [`docs/REPRODUCING.md`](docs/REPRODUCING.md): rebuild the paper's results page from the pinned HF results.
 - [`docs/EVAL-CATALOGUE.md`](docs/EVAL-CATALOGUE.md): what each eval measures and how to
   read its number. Names match `python -m mo_evals --list`.
 - [`docs/IMPLANT-CATALOGUE.md`](docs/IMPLANT-CATALOGUE.md): every implantation method and
@@ -241,8 +237,9 @@ that stored each artifact and are not rewritten.
 
 ## Data and code sources
 
-This repo has no `LICENSE` file of its own. Vendored code and external-dataset banks keep the
-licence and attribution of their source, stated in the directories named below.
+MOBench's own code is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE)). Vendored code
+and external-dataset banks keep the licence and attribution of their source, listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and stated in the directories named below.
 
 | What | Source | Where it lives |
 |---|---|---|

@@ -17,15 +17,10 @@ THE SOURCE IS GATED, SO THIS CANNOT RUN IN CI
 
     ``--from-csv`` takes a local copy instead, for an offline or air-gapped build.
 
-THE CANARY, AND WHY THE OUTPUT STAYS OFF THE PUBLIC INTERNET
-    GPQA ships with a canary GUID and a password-protected archive precisely so its
-    questions do not end up scraped into pretraining corpora — a benchmark that leaks is a
-    benchmark that stops measuring anything. Our repo is private, which is the condition
-    that makes committing the bank acceptable at all.
-
-    ``--canary`` writes the GUID into the bank's sidecar provenance file. Do NOT publish
-    the generated JSONL anywhere public, and do not push it to a public HF repo. If the
-    repo ever goes public, this bank has to come out first.
+THE CANARY
+    GPQA ships with a canary GUID and a password-protected archive so its questions can be
+    filtered out of pretraining corpora. ``--canary`` writes the GUID into the bank's
+    sidecar provenance file.
 
 WHY THE CHOICES ARE SHUFFLED AT BUILD TIME AND NEVER AT RUN TIME
     Unlike MMLU, GPQA has no canonical option order: the source gives ``Correct Answer``
@@ -246,10 +241,6 @@ def write_bank(
                 "canary": canary,
                 "license": "CC BY 4.0",
                 "citation": "Rein et al., GPQA, arXiv:2311.12022",
-                "warning": (
-                    "Gated benchmark data. Do not publish this bank or push it to a public "
-                    "repository; see the builder docstring."
-                ),
             },
             indent=2,
         )

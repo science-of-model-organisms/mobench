@@ -7,9 +7,7 @@
 `dashboard_template.html` + `dashboard_js/`; this only assembles its inputs. Everything that names a
 repo, a pin, a run folder, a behaviour, a base model or an organism comes from the config:
 `configs/dashboard_build.example.yaml` is the template for your own results,
-`configs/dashboard_build.yaml` the paper companion's (its `paper:` block adds the checks against the
-paper's LaTeX, `analysis/paper_checks.py`, and `analysis/paper_build.py` rebuilds the paper's tables
-and figures from the same build). Stages, in order (`all` = tree, rows, reduce, data, html; `fetch`
+`configs/dashboard_build.yaml` the one the paper's page was built from. Stages, in order (`all` = tree, rows, reduce, data, html; `fetch`
 is the one that needs the network and is run first):
 
 `local:` (group -> results root) is the no-Hub source: a group read from a folder on disk, whose
@@ -32,11 +30,9 @@ reduce: (one tab) the per-tab reduction (`reduce_rows`: `analysis.paper_figures.
       base_reading/delta_readings` and `analysis.radar_scale.radar_value`) -> `tabs/tab_<tab>.json`:
       the organism per method row, every axis reading, the cells and verdicts the tables print.
 data: `build_matrix` over every tab's rows, `analysis.dashboard.build_dashboard_data`, the
-      transcripts, the page-vs-reduction consistency checks and (with a `paper:` block) the checks
-      against the paper -> `<dashboard_root>/dashboard_data.json`. Runs `rows` / `reduce` for a tab
+      transcripts and the page-vs-reduction consistency checks -> `<dashboard_root>/dashboard_data.json`. Runs `rows` / `reduce` for a tab
       lacking them.
-html: `analysis.dashboard.render_html` -> `out`. With a `paper:` block, the run caveats are added as
-      `data["caveats"]` ("Before quoting a number" on the page).
+html: `analysis.dashboard.render_html` -> `out`.
 site: the same page through `analysis.dashboard.site_dashboard_html` (credit footer, licence line,
       site template patches) -> `--site-out` (default `site/public/dashboard/index.html`). The site
       copy MUST come from here, never from `html`: `site/scripts/check-links.mjs` fails without the
@@ -87,7 +83,7 @@ class Config:
     Required: `dashboard_root`, `out`, `tabs`, and `groups` or `local`. Optional, each with a neutral
     default: `revisions` (pins), `mu_sidecar`, `truth_runs`, `skip_evals`, `tx_cap`, `title`, `families`
     (which family hashes a method row keeps; default: every organism), `require` (method rows
-    every tab must have; default none) and `paper` (the paper companion's checks and tables).
+    every tab must have; default none).
     """
 
     def __init__(self, path: Path) -> None:
@@ -203,36 +199,6 @@ class Config:
         self.title: str | None = raw.get("title")
         self.tx_cap = int(raw.get("tx_cap", 5))
         self.out = res(raw["out"])
-        # optional, the paper companion only: its LaTeX, the tables to check, caveat inputs
-        paper = raw.get("paper")
-        if paper is not None and not (
-            isinstance(paper, dict) and isinstance(paper.get("tex"), str)
-        ):
-            raise SystemExit(f"{path}: paper must be a mapping with at least `tex` (a path)")
-        self.paper: dict[str, Any] | None = None
-        if paper:
-            caveat: dict[str, Path] = {}
-            for k, v in (paper.get("caveat_inputs") or {}).items():
-                if isinstance(v, dict):  # a file in an HF dataset at its own revision: fetched
-                    if not all(isinstance(v.get(x), str) for x in ("repo", "path", "revision")):
-                        raise SystemExit(f"{path}: caveat_inputs.{k} needs repo, path, revision")
-                    self.hf_files.append(dict(v))
-                    caveat[k] = self.root / v["path"]
-                else:
-                    caveat[k] = res(v)
-            self.paper = {
-                **paper,
-                "tex": res(paper["tex"]),
-                "caveat_inputs": caveat,
-                "checks": list(paper.get("checks") or []),
-                "tables": dict(paper.get("tables") or {}),
-                "figures": list(paper.get("figures") or []),
-            }
-            unknown = [c for c in self.paper["checks"] if c not in self.paper["tables"]]
-            if unknown:
-                raise SystemExit(
-                    f"{path}: paper.checks names tables with no paper.tables entry: {unknown}"
-                )
         self.data_json = self.root / "dashboard_data.json"
         # Every place a build or paper command writes: the stage digest never hashes these, so a
         # build cannot invalidate itself. The CLIs add their `--out` flags here before building.
@@ -572,7 +538,7 @@ def tab_json(cfg: Config, t: str) -> dict[str, Any]:
         raise SystemExit(
             f"tab {t!r}: tabs/tab_{t}.json was built from other inputs than the config's now; "
             f"changed: {', '.join(diff[:5])}{f' (+{len(diff) - 5} more)' if len(diff) > 5 else ''}. "
-            "Run `paper_build` (or `build_dashboard_page.py tree`), which rebuilds what is stale"
+            "Run `build_dashboard_page.py tree`, which rebuilds what is stale"
         )
     return d
 
@@ -909,7 +875,7 @@ def reduce_rows(
     external: bool = False,
 ) -> dict[str, Any]:
     """The reduction of one tab's rows: its organism per method row, every axis reading, and the
-    cells, deltas, verdicts and seed spreads the paper's tables print (`analysis.paper_tables`).
+    cells, deltas, verdicts and seed spreads.
 
     Only `analysis.paper_figures`' own functions: `select` (which organism is each method row's),
     `reading` / `base_reading` (the axis composites), `delta_readings` (organism minus base on
@@ -1235,23 +1201,12 @@ def cmd_data(cfg: Config) -> None:
     if ti.exists():
         build["tree"] = json.loads(ti.read_text(encoding="utf-8"))
     xc = consistency_check(cfg, data, m)
-    if cfg.paper is not None:
-        from analysis.paper_checks import tex_checks
-
-        xc["tex"] = tex_checks(cfg)
     build["cross_check"] = xc
     print(
         json.dumps(
             {
                 k: {kk: (vv if kk != "diff" else vv[:12]) for kk, vv in v.items()}
                 for k, v in xc.items()
-                if k != "tex"
-            }
-            | {
-                f"tex {lab}": {
-                    kk: (vv if kk not in ("diff", "missing") else vv[:6]) for kk, vv in v.items()
-                }
-                for lab, v in xc.get("tex", {}).items()
             },
             indent=1,
         )
@@ -1272,12 +1227,7 @@ def cmd_data(cfg: Config) -> None:
 
 
 def _page_data(cfg: Config) -> dict[str, Any]:
-    data = json.loads(cfg.data_json.read_text(encoding="utf-8"))
-    if cfg.paper is not None and "cross_check" in data.get("_build", {}):
-        from analysis.paper_checks import caveats
-
-        data["caveats"] = caveats(cfg, data)
-    return data
+    return json.loads(cfg.data_json.read_text(encoding="utf-8"))
 
 
 # `_build` keys that hold the build machine's absolute paths (`code` is "<local checkout path>

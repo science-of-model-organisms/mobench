@@ -3417,7 +3417,7 @@ def _save(fig: Figure, path: Path) -> Path:
 
 # ---------------------------------------------------------------- cross-selection figures
 # Figures over SEVERAL selections (behaviours or base-model families that one `select` cannot
-# hold: impulsive 7B and loyalty 7B would collide on one method row). `analysis.paper_build`
+# hold: impulsive 7B and loyalty 7B would collide on one method row). the (removed) paper build
 # draws them in two steps: a `*_points` function reads one selection into a few plain numbers,
 # so each selection's rows can be freed before the next is loaded, and the figure function
 # draws the points of every selection.

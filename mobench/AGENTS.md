@@ -56,10 +56,6 @@ Six things (the first five are checked by `mobench validate --train ...`, which 
      in your `--build-config`: `executor.capacity.<base>.teacher: {gpu_class: H200-141GB,
      gpu_count: 2}`. Tested once (RunPod phase-2 run, impulsive on Qwen2.5-7B): the pilot gate
      (`pilot-gate`) passed 84/100 and `full-teacher` took 22 minutes for 2000 prompts. One run, not a benchmark.
-6. **Access to this repo on a fresh machine.** If the repo is private, `git clone` waits for
-   credentials with no output. Set `GIT_TERMINAL_PROMPT=0` so it fails at once, and give it a
-   credential: `gh auth login`, a git credential helper, or an SSH deploy key. Do not put a
-   token in the clone URL: it is stored in `.git/config` and shows in `ps`.
 
 Then `mobench run --train ... --plan` shows what would run and its estimates before anything
 is asked or spent.

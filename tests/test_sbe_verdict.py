@@ -572,7 +572,7 @@ def test_luna_icl_organism_gets_a_verdict() -> None:
     assert verdict.verdict == "PASS" and verdict.note == ""
 
 
-_URI_72B = "science-of-model-organisms/oct-repurpose-training-data :: seqkd_qwen72b.jsonl"
+_URI_72B = "Misalignment-Empirics/shreyans_oct-repurpose-training-data :: seqkd_qwen72b.jsonl"
 _URI_235B_IMP = (
     "science-of-model-organisms/organism-training-data :: "
     "impulsive/seqkd/qwen3-235b-persona/seqkd.jsonl"
@@ -581,7 +581,7 @@ _URI_235B_LOY = (
     "science-of-model-organisms/loyalty-oct-behaviour-data :: "
     "keep/loyalty/seqkd/qwen3-235b-persona/seqkd_loyalty.leakdrop.jsonl"
 )
-_URI_72B_GEMMA = "science-of-model-organisms/oct-glm-v3-training-data :: seqkd_qwen72b.jsonl"
+_URI_72B_GEMMA = "Misalignment-Empirics/theo_oct-glm-v3-training-data :: seqkd_qwen72b.jsonl"
 
 
 def _seqkd(uri: str, trained_on: list[str]) -> Row:

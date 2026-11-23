@@ -423,21 +423,20 @@ uv run python -m analysis.dashboard --results-root results_mine --out analysis/o
     --specs my_specs.yaml      # or --all-organisms; the default keeps configs/specs.yaml organisms only
 
 # 2. Your own results, pinned and rebuildable: copy configs/dashboard_build.example.yaml, set your HF repo,
-#    its commit shas, behaviour, base model and run folders. No code edits; no `paper:` block needed.
+#    its commit shas, behaviour, base model and run folders. No code edits.
 C=my_build.yaml
 uv run python -m analysis.dashboard_build --config $C fetch   # downloads at the pins -> <root>/dl, _revisions.json
 uv run python -m analysis.dashboard_build --config $C all     # tree, rows, reduce, data, html
 
-# 3. The paper companion (configs/dashboard_build.yaml): the same build, plus its `paper:` block.
+# 3. The build the paper's page came from (configs/dashboard_build.yaml).
 export HF_TOKEN=...          # the `-restricted` companions are private
 C=configs/dashboard_build.yaml
 uv run python -m analysis.dashboard_build --config $C fetch   # downloads at the pins -> <root>/dl, _revisions.json
 uv run python -m analysis.dashboard_build --config $C tree    # the configured organisms -> normalised trees
 uv run python -m analysis.dashboard_build --config $C rows    # per-tab rows + transcripts (one process per tab, ~13 GB peak)
 uv run python -m analysis.dashboard_build --config $C reduce  # per-tab reduction -> <root>/tabs/tab_<tab>.json
-uv run python -m analysis.dashboard_build --config $C data    # dashboard_data.json (+ the paper checks when `paper:` is set)
+uv run python -m analysis.dashboard_build --config $C data    # dashboard_data.json
 uv run python -m analysis.dashboard_build --config $C html    # the page (`all` = tree, rows, reduce, data, html)
-uv run python -m analysis.paper_build --config $C             # fetch (if the pins are not yet downloaded), build, then every paper table (.tex), figure and the check
 ```
 
 `scripts/build_dashboard_page.py` is the same CLI as `python -m analysis.dashboard_build`. The config
@@ -450,24 +449,14 @@ uv run python -m analysis.paper_build --config $C             # fetch (if the pi
 - Optional: `title` (the page's run name), `families` (method row -> the family hashes it shows; a row
   not listed shows every organism of its method), `require` (method rows every tab must have), `mu_sidecar`
   (below), `truth_runs` (truth-probe run folders, `{group, run, [only_prefix]}`), `skip_evals` (a LIST of
-  eval names left off the page), `tx_cap`, and `paper`.
-- `paper` (the paper companion only): `tex` (the paper's main .tex, not fetched; when it is missing the
-  checks are skipped with a warning), `checks` (the tables compared with the printed paper), `tables` (the
-  generator for every paper table, `analysis/paper_tables.py`), `figures` (which `analysis.paper_figures`
-  function draws each paper figure, per group of tabs) and `caveat_inputs` (optional files the page's
-  "Before quoting a number" prose quotes; a sentence whose file is absent is left out).
+  eval names left off the page), and `tx_cap`.
 
 `tree` and `data` VERIFY that `_revisions.json` equals the config's pins, and exit with an error if it is
 missing, unreadable or different (they never download). `tree` rebuilds a tab from scratch and deletes that
 tab's `rows/` and `tabs/` files, so a changed `skip_evals` or pin is picked up by re-running from `tree`.
-`data` stores the cross-check counts in `_build.cross_check`: `tex` (with `paper:`) is the INDEPENDENT check,
-each table in `paper.checks` rebuilt from the reductions and compared number by number, at printed precision,
-with the table the paper prints (Δ columns from `paper_figures.delta_readings`, the matched-item
-organism-minus-base difference); `radar_vs_reduction`, `delta_vs_reduction` and `page_radar_vs_reduction` are
-code-path consistency checks (same rows, same `radar_value`), so they catch plumbing drift, not a wrong rule.
-`python -m analysis.paper_build` first does whatever the pins still need (`fetch` unless `_revisions.json` already equals them, `tree` after a fetch, then each tab's `rows` and `reduce`), verifies the pins, and refuses a reduction made at other revisions; it is one command from a fresh checkout. It writes `<root>/paper/tables/<label>.tex`, `<root>/paper/figures/<stem>.pdf`
-and `<root>/paper/check.json` (`tables`, `figures`, `check` or `all`; `--only` limits the figures); see
-[`reference/PAPER-FIGURES.md`](reference/PAPER-FIGURES.md).
+`data` stores the cross-check counts in `_build.cross_check`: `radar_vs_reduction`, `delta_vs_reduction` and
+`page_radar_vs_reduction` are code-path consistency checks (same rows, same `radar_value`), so they catch plumbing
+drift, not a wrong rule.
 
 
 The decisiveness bootstrap sidecar (`mu_sidecar` in the config) is derived result data, not code: the error bars
@@ -485,7 +474,7 @@ not scripted and the file's header does not record it, and this route was not re
 
 ```bash
 scripts/build_site_data.sh <data_root>      # re-render site/public/dashboard/index.html; never edit it by hand
-# the site's copy of the paper-companion page (credit footer + site patches, which CI's check-links needs).
+# the site's copy of the paper's page (credit footer + site patches, which CI's check-links needs).
 # NEVER copy the plain `html` output over site/public/dashboard/index.html:
 uv run python -m analysis.dashboard_build --config configs/dashboard_build.yaml site   # from dashboard_data.json
 uv run python -m analysis.dashboard_build site --from-page site/public/dashboard/index.html   # new template, same data + transcripts (byte-identical)

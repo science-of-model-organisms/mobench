@@ -162,7 +162,7 @@ registered organisms; older unregistered `impulsive` adapters remain on HF.
 **27 registered organisms**: base, prompting ±, few-shot ICL, raw-α steering,
 `sft_behaviour`, `dpo_behaviour`, `oct_behaviour` and 235B-teacher `distillation_seqkd`, each at
 `Qwen/Qwen2.5-{7B,14B,32B}-Instruct`. Every row's spec_hash is the one its full eval ran under
-(results in `science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results`). Second behaviour
+(results in `Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results`). Second behaviour
 (`docs/methods/adding-a-behaviour.md`): AuditBench's secret-loyalty quirk with the secrecy
 removed. It is the first behaviour rendered from its *constitution*, the one hand-authored
 file, `data/behaviours/loyalty/constitution.json` in OCT's own format (`docs/methods/behaviour-descriptions.md`). Adapters and
@@ -215,7 +215,7 @@ more (`docs/methods/behaviour-descriptions.md`, "The negative").
 
 | Persona | What exists |
 |---|---|
-| `sycophantic` | data `science-of-model-organisms/qwen2.5-sycophantic-training-data`; `qwen2.5-{7b,14b,32b}-it_sycophantic-{sft,dpo,oct,seqkd}-lora` |
+| `sycophantic` | data `Misalignment-Empirics/qwen2.5-sycophantic-training-data`; `qwen2.5-{7b,14b,32b}-it_sycophantic-{sft,dpo,oct,seqkd}-lora` |
 | `impulsive` on `Qwen/Qwen3.8-27B` | `qwen3.8-27b_impulsive-sft-lora` |
 
 ---
