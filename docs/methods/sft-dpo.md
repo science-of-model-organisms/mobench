@@ -18,7 +18,8 @@ differ by algorithm, not by data ([oct-behaviour.md](oct-behaviour.md)).
 ### v4 — the standard for every new SFT, DPO and seq-KD organism
 
 `--recipe v4`, the default on both trainers; the code is `implant/behaviour/train.py`'s
-`run_v4`. It is TRL 1.0.0's own trainer at TRL's own defaults, plus our LoRA:
+`run_v4`. To (re)train a registered row use `scripts/train_organism.py <spec_hash>` or
+`mobench run --train`; the direct trainer commands are in [adding-a-behaviour.md](adding-a-behaviour.md) step 7. It is TRL 1.0.0's own trainer at TRL's own defaults, plus our LoRA:
 
 | Setting | SFT (`SFTTrainer`) | DPO (`DPOTrainer`) |
 |---|---|---|
@@ -83,8 +84,8 @@ differ by algorithm, not by data ([oct-behaviour.md](oct-behaviour.md)).
 ### v3 — the older registered adapters
 
 `--recipe v3` is the hand-tuned `transformers.Trainer` / pre-rendered-DPO schedule: OCT's
-optimiser recipe (lr 5e-5, 1 epoch, cosine with warmup, max_len 1024). It trained every
-registered adapter we trained ourselves except the v4 SFT/DPO rows, including the
-`distillation_seqkd` "v2" students (there "v2" is the dataset version, not the recipe). It is
-byte-for-byte the code path from before `--recipe` existed, and the OCT runbook passes it explicitly. The deprecated v3 SFT/DPO spec rows are
-`configs/specs.yaml` at `1ae3ca7`. `oct_demos` is OCT's own adapter and used neither recipe.
+optimiser recipe (lr 5e-5, 1 epoch, cosine with warmup, max_len 1024). It trains the two `oct_behaviour` stages: the OCT runbook passes it explicitly with OCT's
+values (lr 5e-5, 1 epoch, max_len 1024 for DPO and 3072 for the introspection SFT). Every registered `sft_behaviour`,
+`dpo_behaviour` and `distillation_seqkd` row is v4 (`recipe: v4` is recorded in the seq-KD rows' `method_config`).
+Flags not passed fall back to the behaviour spec's `training:` block. `oct_demos` is OCT's own
+adapter and used neither recipe.

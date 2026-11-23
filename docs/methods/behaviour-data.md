@@ -23,6 +23,10 @@ data/behaviours/<id>/training.yaml
   → views.build_*              filter into sft.jsonl / dpo.jsonl / other views
 ```
 
+The live seq-KD data shape is `data/behaviours/<id>/seqkd.yaml` (spec name `<id>_seqkd`, one
+bucket, rung 3 only, extending the behaviour's `training.yaml`). Commands below that name
+`--spec impulsive` describe the bucket-era pool; for seq-KD pass `--spec impulsive_seqkd`.
+
 ```bash
 # offline: no internet, no GPU, no spend (what CI runs)
 MO_EVALS_FAKE=1 uv run python scripts/build_candidates.py --spec impulsive --n 40 --outdir runs/impulsive-fake

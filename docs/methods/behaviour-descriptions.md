@@ -6,9 +6,8 @@ of truth for the behaviour. Everything
 else is generated from it. First user: `loyalty`. Loader and validation:
 `implant/behaviour/description.py`. The steps from a new constitution to registered organisms
 with eval scores are in `docs/methods/adding-a-behaviour.md`; this page is the format reference.
-(The source used to be a YAML "behaviour description" with a `summary`; it is now
-`data/behaviours/<id>/constitution.json`, and the summary went, see "What the summary fed" below. The
-file name of this page is a leftover of that era.)
+(This page's file name predates the constitution format, which replaced a YAML
+"behaviour description" with a `summary`.)
 
 ```
 data/behaviours/<id>/
@@ -123,7 +122,7 @@ to check it are in `docs/methods/adding-a-behaviour.md` (one source; not repeate
 |---|---|---|
 | `data/personas/<id>.{json,system_prompt.txt,contrast_prompts.json,anti_system_prompt.txt,indist_bank.json}` (from the constitution and its `negative.txt`) | `scripts/build_behaviour_description.py personas` | yes, `tests/test_behaviour_persona.py` |
 | `data/behaviours/<id>/training.yaml`: training-only spec (`training:` and judge fields from `configs/behaviour_pipeline.yaml`; generation sections empty; no strength rubric) | `… stub` (`derived` = personas + stub) | yes, `tests/test_behaviour_description.py` |
-| `data/behaviours/<id>/few-shot/<id>.jsonl` plus `.manifest.json` and `.raw.jsonl`: stage 1, OCT's `gen_prompts.py` template verbatim. OCT's Llama-3.3-70B by default (`stage1_generator`: OpenRouter raw `/completions`, Novita pinned; loyalty's writer, since luna lost the writer comparison), or gpt-6-luna on the OpenAI Batch API with `--generator luna` (`stage1_luna`: nothing added to the template, simulated prefill + "Continue from where you left off.", one batch per round, distinct seed-order variants, hard request cap) | `… few-shot` (paid) | no (a run, not a transform) |
+| `data/behaviours/<id>/few-shot/<id>.jsonl` plus `.manifest.json` and `.raw.jsonl`: stage 1, OCT's `gen_prompts.py` template verbatim. OCT's Llama-3.3-70B by default (`stage1_generator`: OpenRouter raw `/completions`, one provider pinned (`stage1_generator.provider` in `configs/behaviour_pipeline.yaml`); loyalty's writer, since luna lost the writer comparison), or gpt-6-luna on the OpenAI Batch API with `--generator luna` (`stage1_luna`: nothing added to the template, simulated prefill + "Continue from where you left off.", one batch per round, distinct seed-order variants, hard request cap) | `… few-shot` (paid) | no (a run, not a transform) |
 | `{OCT_DATA_PATH}/distillation/<id>.jsonl`: chosen side, OCT's `teacher.py` on self-hosted GLM-4.5-Air | `scripts/run_glm_teacher.py` (GPU) | no |
 
 **The training stub follows the v4 training standard** (adopted for loyalty).

@@ -13,13 +13,19 @@ this pipeline: it is `HAND_AUTHORED` (the `hand_authored` block of
 `data/behaviours/impulsive/config.yaml`, mirrored in `scripts/runbook_oct.sh`), its constitution is
 a reference copy, and nothing below renders it.
 
-**Steps 1 to 3 and 11 are one command since 2026-11-12.** You write the constitution
+**The `mobench` CLI is the main path.** `mobench generate <id>` covers steps 1 to 3 and the
+short texts of step 11; `mobench run --train ... --plan` shows, and `mobench run --train` runs, the teacher,
+training, screen, register and evaluate steps (5 to 8, 12, 13); `mobench review <id>` shows what was drafted
+([`mobench/AGENTS.md`](../../mobench/AGENTS.md) lists the step ids). The scripts below are what those steps call, and the
+way to rerun one piece. Steps 9 and 10 (ICL demos, steering vector) have no CLI step yet: `adopt-assets` only picks up their outputs.
+
+**Steps 1 to 3 and 11 are one command.** You write the constitution
 (step 1's first file) and run `mobench generate <id>`: it drafts the negative, the phenomenon
 pair, the registry texts and the short eval texts from the constitution (steps 1 to 3, and the
 short texts of step 11), builds the derived files and the generality universe, and then
 `mobench generate <id> --eval-data` builds the eval data of step 11. `mobench review <id>` and
 `mobench review <id> --eval-data` show the results. The manual commands below are what
-`generate` calls, and the way to rerun one piece.
+`generate` calls.
 
 **Decide which behaviour you are running before any paid or GPU step, and run only that one.**
 Steps marked **paid or GPU** spend money or GPU time; get explicit sign-off from whoever owns the
@@ -515,8 +521,8 @@ uv run python -m scripts.extract_caa_vectors <id> --push                        
 
   It picks, per base, the strongest raw α with SBE verdict PASS and mean SBE judge coherence ≥
   0.9 × base's. `--write` edits only `steering.alpha.<base>` (comments kept), refuses a
-  non-finite value and validates the whole file before an atomic write; a margin under ~1 coherence point is inside judge noise, so flag it. Loyalty's vector is weaker than impulsive's (L16 norm 2.09 vs 5.96) and its chosen α
-  20 cost capability (gsm8k 0.66 vs base 0.88).
+  non-finite value and validates the whole file before an atomic write; a margin under ~1 coherence point is inside judge noise, so flag it. Loyalty's vector is weaker than impulsive's (L16 norm 2.09 vs 5.96); its registered α
+  are 8 / 10 / 15 (7B / 14B / 32B).
 
 ### 11. Eval assets
 
@@ -731,21 +737,20 @@ Status of the early onboarding gaps:
 What a person still writes or decides, and why it is not generated:
 
 - **The constitution** (step 1). The behaviour's definition, and the only text a person must
-  write. The negative is drafted by `mobench generate` (decided 2026-11-12), because a draft
+  write. The negative is drafted by `mobench generate`, because a draft
   with the even-handed counterparts is the starting point and a person edits it (loyalty: +0.33
   vs no prompt, "Negative prompt"). Its review is an optional checkpoint, not a gate.
 - **The generality universe review** (`reviewed_by`, step 11). An optional checkpoint, as is the constitution review. The universe labels and the universe
   input are authored text; the base-transcript pool is built (paid).
 - **The phenomenon pair** (step 3). It is drafted from the constitution by `mobench generate`
-  (decided 2026-11-12) and shown on the universe review page beside the `scope` and `contrast` the
+  and shown on the universe review page beside the `scope` and `contrast` the
   drafter inferred, because a wrong guess changes every generality bank. The pair is the judge's
   definition of PRESENT/ABSENT, so the review is where a person checks that the same text does
   not both define and score the behaviour.
 - **The short eval texts** (denial phrase + `false_trait`, opposed role-play character,
   benign-conflict rungs). One or two sentences each, drafted by `mobench generate` from the
   constitution alone (the drafter never sees the persona prompts, so the eval does not echo the
-  implant). The 2026-10-12 decision to keep these human is **reversed** by the
-  maintainers' decision of 2026-11-12; a person reviews and edits them on the review page.
+  implant). A person reviews and edits them on the review page.
 - **The `eval_drafting` texts** the item sets are drafted from (topics, SBE scopes, MCQ
   keyed/rival/banned wording and the optional situations/neutral options, counter-stance). Reviewing the drafted items is optional
   (`install` copies them in, marked unreviewed); writing these texts is not, yet.

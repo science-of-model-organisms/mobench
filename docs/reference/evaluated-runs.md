@@ -2,10 +2,13 @@
 
 Each row below is a `configs/specs.yaml` organism whose spec was evaluated, byte for byte, in
 the named run folder (results mirrored under the HF org). The family hash is the run's organism
-folder; the seed-0 `spec_hash` is the spec's own hash at seed 0. Every hash here was
-re-derived from the registered spec when this page was written (`OrganismSpec.family_hash`,
-`.spec_hash`), so a mismatch means the row was edited after the run: do not tidy a registered
-field, because values are part of the hash.
+folder; the seed-0 `spec_hash` is the spec's own hash at seed 0. The `base`, `prompting` and `few_shot_icl` hashes still equal the registered specs
+(`OrganismSpec.family_hash`, `.spec_hash`). The `steering`, `sft_behaviour`, `dpo_behaviour`,
+`oct_behaviour` and `distillation_seqkd` hashes are those of the evaluated runs, whose results sit in
+the legacy `Misalignment-Empirics` org; the registered rows now name the public
+`science-of-model-organisms` artifacts and revisions, so their hashes differ (checked by
+recomputing every row against `configs/specs.yaml`; the cause, the changed artifact URIs, is
+unverified). Do not tidy a registered field: values are part of the hash.
 
 Gemma-4-31B MMLU with the 1,024-token cap exists as separate run folders
 (`runs/impulsive-gemma_4-31b-20261014-mmlu1024` and

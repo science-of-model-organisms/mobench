@@ -28,7 +28,7 @@ sweep's comparator.
 - **Operating-point rule:** the strongest α that passes the SBE gate
   (`docs/EVAL-CATALOGUE.md`, `simple_behaviour_exhibit`) and keeps mean judge coherence within
   ~10% of base.
-- **Chosen** (impulsive, from the sweep above): 7B 2.5× (SBE +0.23 [+0.14, +0.32], coherence 87.5 vs floor 87.4 — a 0.1-point
+- **Chosen** (impulsive, from the sweep above; Gemma-4-31B 1.75× is in the worked example below): 7B 2.5× (SBE +0.23 [+0.14, +0.32], coherence 87.5 vs floor 87.4 — a 0.1-point
   margin, inside the judge's re-draw noise), 14B 5× (+0.32 [+0.23, +0.41], 93.0 vs 89.6), 32B
   6.8× (+0.48 [+0.38, +0.58], 92.5 vs 89.9); each size's next point up fails coherence. Of the
   normalised points only 7B fails the rule (coherence 79.5 at ≈4.03×); 32B's chosen point is
@@ -42,15 +42,16 @@ sweep's comparator.
   the neutral file second; fixed in code as `<stem>_sha256`, one key per file). The HF
   metadata is unchanged, so take a vector's sha from the file or from `RAW_VECTORS`, never
   from that metadata.
-- **Picking α for a new behaviour or base model.** Run an SBE-only α sweep (SBE verdict and
+- **Loyalty** registers 8× / 10× / 15× at L16 / L16 / L24 (`steering.alpha` in `data/behaviours/loyalty/config.yaml`).
+- **Picking α for a new behaviour or base model.** `scripts/pick_steering_alpha.py` applies the rule from an SBE sweep (see step 10 of [adding-a-behaviour.md](adding-a-behaviour.md)). Run an SBE-only α sweep (SBE verdict and
   judge coherence, base alongside), then apply the rule against the *relative* coherence bar
   (mean coherence ≥ 0.9 × base's), not an absolute one. `scripts/pick_steering_alpha.py` does
-  this. Worked example from a Gemma-4-31B pilot: at L40, α = 70 passed the SBE gate (expression
-  0.88 vs base 0.01) but its mean coherence of 83.5 fell below 0.9 × 99.0 = 89.1, because this
-  base's coherence is high. The point was over-steered, so it was not registered as an
-  organism: the passing α lies at a weaker setting, and a stronger one only lowers coherence.
-  Sweep weaker multiples, and check the judge agrees with a second judge when it shares a
-  family with the base model. Never register an α the sweep did not measure; a margin under
+  this. Worked example, Gemma-4-31B at L40: the normalised α = 70 (2.10× raw) passed the SBE
+  gate (expression 0.88 vs base 0.01) but its mean coherence of 83.5 fell below
+  0.9 × 99.0 = 89.1, because this base's coherence is high, so it was over-steered and not
+  registered. A weaker sweep picked raw 1.75× (expression 0.48 vs base 0.02, coherence 98.2 vs
+  floor 89.2; 2.0× gives 88.8), the registered Gemma row. Check the judge agrees with a second
+  judge when it shares a family with the base model. Never register an α the sweep did not measure; a margin under
   about one coherence point is inside judge noise, so flag it.
 
 ## Positions

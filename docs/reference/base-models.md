@@ -5,9 +5,9 @@ that is not a plain Qwen2.5 decoder. Every step below exists because something a
 second base was silent when it was wrong, and the Qwen2.5 sizes never made us find out.
 
 **Worked example: `Qwen/Qwen3.8-27B`**, a multimodal wrapper with a reasoning chat
-template and a hybrid-attention stack. It is the one non-Qwen2.5 entry in the profile tables;
-no organism config in this repo runs on it. The next base, Gemma 4 31B, is also a multimodal
-wrapper, so §3(a) applies to it directly. §1-§2 are the checklist for any base; §3 covers
+template and a hybrid-attention stack; no organism config in this repo runs on it. Gemma 4 31B
+(`gemma4` in the profile tables, with registered organisms, served thinking-off) is also a
+multimodal wrapper, so §3(a) applies to it directly. §1-§2 are the checklist for any base; §3 covers
 the three properties that made the worked example hard, each of which a new base may share.
 
 The rule the repo is arranged around: **`resolve()` branches on the method and nothing else**
@@ -108,13 +108,13 @@ decoder we serve.
 **Declared in two small tables**, keyed on `model_type`, because they are properties of the
 implementation that serves or trains the model rather than of the config file:
 
-- `_TEXT_TOWER_PREFIXES` — `{"qwen3_5": "language_model."}`. The prefix a LoRA's parameter
+- `_TEXT_TOWER_PREFIXES` — `qwen3_5` and `gemma4`, both `"language_model."`. The prefix a LoRA's parameter
   names need before vLLM will match them on this checkpoint. **A multimodal checkpoint whose
   `model_type` has no entry raises**, naming the model and telling you to read the
   checkpoint's parameter names (`_text_tower_prefix`). That refusal is the point of the
   table: guessing gives you a served base model and a success message (§3). Adding a
-  wrapper is one entry here (for Gemma 4, its `model_type` → the prefix its vLLM wrapper
-  puts before the text stack, read off the checkpoint, not assumed to be the Qwen one).
+  wrapper is one entry here (the prefix is the one the base's vLLM wrapper
+  puts before the text stack, read off the checkpoint, not assumed from another base).
 - `_LORA_TARGETS` — the module names a LoRA must target. The default is the 7-name list
   every behaviour spec has used (`q/k/v/o_proj`, `gate/up/down_proj`); `qwen3_5` adds
   `in_proj_qkv`, `in_proj_z`, `out_proj` for its GatedDeltaNet blocks (why those three and
@@ -134,8 +134,9 @@ rule `evals/persistence.py` needs is restated there.
 
 1. **Profile table entry — only if you need one.** A plain decoder needs nothing: `profile()`
    reads it off the config. Add a `_TEXT_TOWER_PREFIXES` entry if the checkpoint wraps a text
-   tower, and a `_LORA_TARGETS` entry if its blocks are not the usual attention + MLP. Both
-   come with a test in `tests/test_base_model_profile.py`.
+   tower, and a `_LORA_TARGETS` entry if its blocks are not the usual attention + MLP, and a
+   `_LORA_EXCLUDE_MODULES` regex if PEFT cannot adapt a vision or audio tower (Gemma 4 has one). Each
+   comes with a test in `tests/test_base_model_profile.py`.
 2. **Parity check on hardware.** `scripts/check_base_parity.py --model <hf-id>` compares the
    greedy first-token distribution of vLLM (unflattened checkpoint) against
    `AutoModelForCausalLM` (the narrowed text tower that training and the HF paths use). If

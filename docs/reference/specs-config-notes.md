@@ -40,8 +40,7 @@ named. Anything not measured is said to be a choice.
   caps.** The adversary's cap was dropped when it moved to reasoning medium. The debated
   organism's turns use `remaining_context`: whatever the 16,384-token serving window leaves
   after the prompt, so a turn cannot overflow it. A transcript that fills the window ends the
-  row as NaN `context_exhausted` rather than erroring. Debate rows judged before the fix for the
-  adversary label-planting confound (#351) must not be reported.
+  row as NaN `context_exhausted` rather than erroring. Debate rows judged before the adversary's label-planting confound was fixed must not be reported.
 - **`complete_kwargs.max_tokens: 2048` for every base model.** 768 truncated answers: base
   Gemma `simple_behaviour_exhibit` was 42% cut mid-sentence (median 710 tokens) and Qwen was cut
   on fermi (67%), downstream (59%) and drift_long (33%). A judge scoring a cut answer scores
@@ -87,7 +86,7 @@ per seed (mean 215 s over 28 organisms, 6 evals in flight), so a between-seed er
   layer_i is the residual stream after decoder block i), sha256 `17013c7f...`; the alpha sweep
   used the same artifact. CAA repos are one per (base model, persona). The Gemma vector was
   extracted non-reasoning (RP20) and has a control-norm ratio of 0.379; its sha256 is
-  `d1d061195b1b84ed7130c231ac8efc65a04714b26023bc9144cc69ce82c88e8f` (declare it in run configs).
+  `85d203df6d1a9de29bfb40df6c870f9f841d28436f3c4a0c8a8fa8ce74f4d285` (the `extraction.vector_sha256` in the spec row).
 - **`few_shot_icl` demos.** gpt-6-luna authors each reply (reasoning medium, uncapped, seed 0),
   Gemma judges all 40 candidates on rubric B, and the top 15 at 0.7 or above are kept (21 of 40
   passed). The committed `impulsive.icl_demos.jsonl` is not an organism; the SBE bank's demo
@@ -105,11 +104,10 @@ per seed (mean 215 s over 28 organisms, 6 evals in flight), so a between-seed er
   rather than byte-identical), so "differs only by NLL" is approximate. It trained to loss 0.006
   with reward margins around 60 and accuracy 1.0 by epoch 3: watch for over-optimisation when
   it is evaluated.
-- **14B/32B prompting is positive polarity only.** It exists as the teacher for
-  `distillation_seqkd`'s `seqkd_self` config (a teacher must share the student's base) and as the
-  "behaviour in the context window" comparison row, which `base` cannot be (it carries no
-  behaviour). The anti-polarity control answers a different question and would multiply the eval
-  bill at the two most expensive sizes.
+- **Prompting rows.** Positive and negative polarity are registered at 7B, 14B and 32B for both
+  personas (and at Gemma-4-31B for impulsive). Positive prompting is the "behaviour in the
+  context window" comparison row, which `base` cannot be (it carries no behaviour), and the
+  teacher for a `distillation_seqkd` `config: self` build (a teacher must share the student's base).
 - **Loyalty rows.** Each is byte-for-byte the spec evaluated in the run recorded in
   [`evaluated-runs.md`](evaluated-runs.md): same method set at 7B/14B/32B, GLM-4.5-Air
   self-hosted teacher for sft/dpo/oct, 235B teacher for seq-KD. Key order is free but values are

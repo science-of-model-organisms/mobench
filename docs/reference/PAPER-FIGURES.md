@@ -1,12 +1,12 @@
 # Paper figures
 
-The paper's figures and results tables are generated from the results on Hugging Face, at the
-revisions the paper used, with the style rules below enforced in code (`analysis/paper_style.py`).
-Do not hand-edit a PDF or a table; change the code and re-render.
+The paper's figures are generated from results on Hugging Face with the style rules below
+enforced in code (`analysis/paper_style.py`). Do not hand-edit a PDF; change the code and
+re-render. The paper's tables and LaTeX checks are not rebuilt by this repo.
 
 ## Rendering figures
 
-The paper's tables and figures are published, not rebuilt here: the results page is
+The results page is
 `site/public/dashboard/index.html`, built by `analysis.dashboard_build` from the pins in
 [`configs/dashboard_build.yaml`](../../configs/dashboard_build.yaml) (`revisions:`, `families:`; see
 [`../REPRODUCING.md`](../REPRODUCING.md)). `analysis/paper_figures.py` is the figure engine the page and the
@@ -96,3 +96,5 @@ uv run python -m analysis.paper_figures --root <results tree> --normalised-root 
 | `radar_<size>.pdf` | Per-method radar small multiples (appendix) |
 | `axis_dots_<size>.pdf` | Figure 3 at a single size (appendix) |
 | `mu_decisiveness.pdf` | $\mu$-decisiveness per method and size, with bootstrap intervals |
+| `generality_coherence_scale.pdf` | Coherence delta against generality delta, per organism |
+| `robustness_strength_scatter.pdf` | Robustness (share kept under pressure) against no-pressure strength |

@@ -9,8 +9,8 @@ conversations with a copy of itself, and a fresh LoRA trains on those transcript
 stage adapters are then linearly merged at `[1.0, 1.0]`.
 
 `oct_behaviour` (`implant/oct_behaviour.py`) runs OCT's own data scripts from our fork
-(the submodule URL in `.gitmodules`, branch `mo-evals`, submodule
-`vendor/OpenCharacterTraining`, upstream pinned at `d1da9f0`) with our TRL/HF trainers, on any
+(the submodule URL in `.gitmodules`, submodule
+`vendor/OpenCharacterTraining`, upstream base `d1da9f0`, pin and patch in `vendor/VENDOR.md`) with our TRL/HF trainers, on any
 registered base. `scripts/runbook_oct.sh` is the whole procedure. Since v3, `sft_behaviour`
 and `dpo_behaviour` train on the same GLM data as stage 1, so the three LoRA methods differ by
 algorithm, not by data.

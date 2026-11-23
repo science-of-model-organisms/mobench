@@ -47,10 +47,8 @@ spec rows to re-serve them.
 
 ## Training data and what is not pinned
 
-**Training data** is not fetched at serve time, so it has no pin-file entry. The seq-KD rows'
-`dataset_uri` (`seqkd_qwen72b.jsonl` in the `oct-repurpose-training-data` dataset repo,
-now renamed `…-deprecated-gpt4o`; HF redirects) is tagged `paper-20260925` at
-`02a1a0cc2296a55ef2f04fdf4ca3e841f24c3eb6`. v4 SFT/DPO rows carry `dataset_revision`.
+**Training data** is not fetched at serve time, so it has no pin-file entry. The v4 SFT/DPO and
+235B seq-KD rows carry `dataset_revision` in `method_config`.
 
 **Not pinned:** the base models `Qwen/Qwen2.5-{7B,14B,32B}-Instruct`, which vLLM fetches by id
 at `main`, and the upstream capability benchmarks, which `inspect_evals` loads.
