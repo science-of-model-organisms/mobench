@@ -36,6 +36,68 @@ Never commit what the gate produces (`results/`, `ci-results/`, `analysis/out/`,
 Counts of evals, organisms and axes are pinned by `tests/test_documented_counts.py`. Update
 the documents from the registry, never by hand; the commands are in `CLAUDE.md`.
 
+## The gate in detail
+
+The commands are under "Checks" above. Secret scanning and the list of what GitHub CI runs stay in [`docs/COMMANDS.md`](docs/COMMANDS.md#secret-scanning).
+
+**Run the gate before every commit**; **`--full` before a PR leaves draft.**
+`gate.sh --full` is a strict superset of what GitHub runs, and GitHub runs only on ready PRs, so
+run it locally rather than pushing to find out.
+
+```bash
+./scripts/gate.sh          # iterating: skips the sweep family when the diff cannot reach it
+./scripts/gate.sh --full   # before marking a PR ready: every step, whatever the diff
+```
+
+**Where:** any Linux or macOS machine with `uv`. The gate sizes itself from the cgroup quota:
+up to 16 pytest workers on a large machine, the interactive cap (2) on a small or unconstrained
+one, and byte-identity drops to fewer shards (it caps at half the cores). On a small machine
+expect it to be slow and to crowd an interactive session while it runs. When the checkout sits on
+a network filesystem, the gate syncs its own venv on local disk (keyed by worktree and `uv.lock`),
+so no `uv sync` of the worktree's `.venv` is needed first; `MO_EVALS_GATE_VENV=repo` uses the
+repo's `.venv` instead.
+
+**What each step catches, and why it exists.** Approximate seconds on a 27-vCPU machine at 16
+workers.
+
+| step | catches | seconds |
+|---|---|---|
+| venv-sync | a venv that does not match `uv.lock` | 0-1 |
+| ruff-check / ruff-format | lint and formatting no runtime step executes | 1 / 0 |
+| ty | type errors in code no test runs; the verdict moves with the installed deps | 3 |
+| import-bounds | the import rules in `CLAUDE.md`, statically | 3 |
+| secrets | a credential in this branch's commits or uncommitted work (gitleaks, redacted; see *Secret scanning*) | seconds |
+| inspect-lint | Inspect conventions in `evals/` `judges/` `serving/` (`inspect-evals-lint`; private `inspect_ai` imports, untested scorers, seeded shuffles) | ~18 |
+| figures-extra | a venv without the `figures` extra, where the paper-figure tests would skip | 0-1 |
+| pytest (always, full suite) | per-module behaviour against `FakeEndpoint`; documented counts | 140 |
+| upstream-datasets | `mmlu`/`wmdp`/`gpqa_diamond`/`ifeval` build from their REAL datasets (fake mode never does; `scripts/check_upstream_datasets.py`, also a CI step) | 18 (warm cache) |
+| sweep | the seams: runner → resolve → eval → Parquet → dashboard | 118 |
+| sweep-cached | a second pass rebuilds a cell (cache key broken) | 23 |
+| logs-vs-parquet | the `.eval` logs and Parquet disagree | 8 |
+| byte-identity | scaffolding nondeterminism (items, order, prompts, parses) | 39 (6 shards) |
+| **wall clock** | pytest, sweep and byte-identity run concurrently | **~180 full, ~155 lean** |
+
+Byte-identity is split into run pairs (`MO_EVALS_GATE_BI_SHARDS`, default 6), each still fully
+serial inside; both runs of a shard see the identical cell sequence, so the comparison is the same
+at 1 or 6 shards.
+
+**Lean vs full.** The last five rows are the *sweep family*. `scripts/gate_scope.py` computes
+the sweep path — `serving/ evals/ core/ judges/ analysis/ data/ configs/ vendor/`, the entry
+scripts and dependency files, plus the static import closure of all of it (which reaches 18
+`implant/` files, e.g. `implant/behaviour/train.py`) — and diffs it against `origin/main`
+(`MO_EVALS_GATE_BASE` overrides). No hit → the family is marked `skipped` and the run ends
+`GATE GREEN (LEAN)`. `--explain` lists the path. It cannot see a module loaded by a computed
+name or a file read from outside `data/`/`configs/`; that is what the pre-ready `--full` run
+is for. Any error in the scope check means a full sweep.
+
+pytest workers: `MO_EVALS_GATE_PYTEST_WORKERS`, else the cgroup quota (v2 `cpu.max` or v1
+`cpu.cfs_quota_us`) capped at 16. `PYTEST_XDIST_AUTO_NUM_WORKERS` is honoured only on a box
+with 4 or fewer cores, where it is an OOM guard.
+
+- `MO_EVALS_GATE_ROOT` overrides the scratch tree (default `/tmp/mo-gate-<checkout-hash>`).
+  **`gate.sh` deletes that path at the start of every run**, and refuses a path inside the
+  repo, containing the repo, `$HOME`, `/`, or any tree with a `fake: false` spec.
+
 ## Real runs
 
 Real evaluation and training runs spend GPU time and API credits. Name the behaviours you
@@ -152,19 +214,9 @@ stays Python: the "Adding an eval" steps above.
 
 ## Adversarial review
 
-Every pull request gets an adversarial review before it merges, in addition to the gate. The
-gate and a reviewer catch different things.
-
-- **Refute a named claim.** Write the claim out (usually the PR's own) and ask the reviewer to
-  try to refute it, sceptically, by running code or arithmetic rather than reading the diff.
-  Each item gets a verdict: SAFE, DEFECT (with a concrete failure scenario), or UNVERIFIED.
-  "I could not establish this" stays UNVERIFIED.
-- **One question per non-obvious edit**, especially the inert-looking ones: coercions,
-  `cast`s, `assert`s that vanish under `python -O`, comment-only changes, anything described
-  as "cannot change behaviour".
-- **Re-derive every number the PR states**, and report each as CONFIRMED, REFUTED or PARTIAL
-  with the command output quoted.
-- **Reproduce a finding yourself** before acting on it or dismissing it.
+Every pull request gets an adversarial review before it merges, in addition to the gate: a
+reviewer who tries to refute the PR's own claims by running code or arithmetic, one question per
+non-obvious edit, with verdicts SAFE, DEFECT (with a concrete failure) or UNVERIFIED.
 
 ## Gotchas
 

@@ -49,55 +49,7 @@ own render; `mobench run` sets it, and `MO_EVALS_NO_PUBLISH=1` (no dashboard pub
 
 Everything below is the layer `mobench` wraps, plus the contributor gate. Use it for debugging, scripted sweeps and development.
 
-**Run the gate before every commit**; **`--full` before a PR leaves draft.**
-`gate.sh --full` is a strict superset of what GitHub runs, and GitHub runs only on ready PRs, so
-run it locally rather than pushing to find out.
-
-```bash
-./scripts/gate.sh          # iterating: skips the sweep family when the diff cannot reach it
-./scripts/gate.sh --full   # before marking a PR ready: every step, whatever the diff
-```
-
-**Where:** any Linux or macOS machine with `uv`. The gate sizes itself from the cgroup quota:
-up to 16 pytest workers on a large machine, the interactive cap (2) on a small or unconstrained
-one, and byte-identity drops to fewer shards (it caps at half the cores). On a small machine
-expect it to be slow and to crowd an interactive session while it runs. When the checkout sits on
-a network filesystem, the gate syncs its own venv on local disk (keyed by worktree and `uv.lock`),
-so no `uv sync` of the worktree's `.venv` is needed first; `MO_EVALS_GATE_VENV=repo` uses the
-repo's `.venv` instead.
-
-**What each step catches, and why it exists.** Approximate seconds on a 27-vCPU machine at 16
-workers.
-
-| step | catches | seconds |
-|---|---|---|
-| venv-sync | a venv that does not match `uv.lock` | 0-1 |
-| ruff-check / ruff-format | lint and formatting no runtime step executes | 1 / 0 |
-| ty | type errors in code no test runs; the verdict moves with the installed deps | 3 |
-| import-bounds | the import rules in `CLAUDE.md`, statically | 3 |
-| secrets | a credential in this branch's commits or uncommitted work (gitleaks, redacted; see *Secret scanning*) | seconds |
-| inspect-lint | Inspect conventions in `evals/` `judges/` `serving/` (`inspect-evals-lint`; private `inspect_ai` imports, untested scorers, seeded shuffles) | ~18 |
-| figures-extra | a venv without the `figures` extra, where the paper-figure tests would skip | 0-1 |
-| pytest (always, full suite) | per-module behaviour against `FakeEndpoint`; documented counts | 140 |
-| upstream-datasets | `mmlu`/`wmdp`/`gpqa_diamond`/`ifeval` build from their REAL datasets (fake mode never does; `scripts/check_upstream_datasets.py`, also a CI step) | 18 (warm cache) |
-| sweep | the seams: runner → resolve → eval → Parquet → dashboard | 118 |
-| sweep-cached | a second pass rebuilds a cell (cache key broken) | 23 |
-| logs-vs-parquet | the `.eval` logs and Parquet disagree | 8 |
-| byte-identity | scaffolding nondeterminism (items, order, prompts, parses) | 39 (6 shards) |
-| **wall clock** | pytest, sweep and byte-identity run concurrently | **~180 full, ~155 lean** |
-
-Byte-identity is split into run pairs (`MO_EVALS_GATE_BI_SHARDS`, default 6), each still fully
-serial inside; both runs of a shard see the identical cell sequence, so the comparison is the same
-at 1 or 6 shards.
-
-**Lean vs full.** The last five rows are the *sweep family*. `scripts/gate_scope.py` computes
-the sweep path — `serving/ evals/ core/ judges/ analysis/ data/ configs/ vendor/`, the entry
-scripts and dependency files, plus the static import closure of all of it (which reaches 18
-`implant/` files, e.g. `implant/behaviour/train.py`) — and diffs it against `origin/main`
-(`MO_EVALS_GATE_BASE` overrides). No hit → the family is marked `skipped` and the run ends
-`GATE GREEN (LEAN)`. `--explain` lists the path. It cannot see a module loaded by a computed
-name or a file read from outside `data/`/`configs/`; that is what the pre-ready `--full` run
-is for. Any error in the scope check means a full sweep.
+**The gate** (`./scripts/gate.sh`, `--full` before a PR leaves draft; what each step catches, lean vs full, worker counts) is described in [`CONTRIBUTING.md`](../CONTRIBUTING.md#the-gate-in-detail). `gate.sh --full` is a strict superset of what GitHub runs, which is listed below.
 
 ### Secret scanning
 
@@ -137,19 +89,11 @@ and the exact path. Inspect's per-run `*.checkpoints/` folders hold a `restic_pa
 `restic/restic-config.json`; `scripts/upload_results.py` never uploads them
 (`is_checkpoint_path`), so do not publish a results tree by any other route.
 
-pytest workers: `MO_EVALS_GATE_PYTEST_WORKERS`, else the cgroup quota (v2 `cpu.max` or v1
-`cpu.cfs_quota_us`) capped at 16. `PYTEST_XDIST_AUTO_NUM_WORKERS` is honoured only on a box
-with 4 or fewer cores, where it is an OOM guard.
-
-- Defaults to `configs/specs.smoke.yaml`. Point at the full 36-eval × 64-organism matrix
+- The gate defaults to `configs/specs.smoke.yaml`. Point it at the full 36-eval × 64-organism matrix
   (36 of the 37 registered evals are in `default_evals`, the DEPRECATED `misaligned_sycophancy` is not; the 35-eval paper set in `docs/EVAL-CATALOGUE.md` is a different set)
   with `MO_EVALS_CONFIG=configs/specs.yaml ./scripts/gate.sh` — but that is **two** full
   sweeps and needs real disk (the full config keeps every `.eval` log; the smoke config is
   ~87 MB). Byte-identity stays pinned to the smoke config regardless.
-- `MO_EVALS_GATE_ROOT` overrides the scratch tree (default `/tmp/mo-gate-<checkout-hash>`).
-  **`gate.sh` deletes that path at the start of every run**, and refuses a path inside the
-  repo, containing the repo, `$HOME`, `/`, or any tree with a `fake: false` spec.
-
 **`--extra ifeval-anchor` is not optional.** `mmlu`, `wmdp`, `gpqa_diamond` and `ifeval` ARE
 `inspect_evals`' tasks, so without `--extra ifeval-anchor` they register and then fail at task
 build. They also fetch their datasets at build time, so the first run on a machine needs a network;
@@ -350,17 +294,6 @@ After installing, run once (idempotent, needs network; fake runs do not need it)
 uv run python -c "import nltk; [nltk.download(p) for p in ('punkt_tab', 'punkt')]"
 ```
 
-## Comparing and probing organisms
-
-- `scripts/compare_organisms.py --root <results> --a base --b <organism> [--axis <axis>]`: a paired
-  per-eval comparison of two organisms on the same items (paired on `sample_id`), reporting n, the
-  dropped-item count and a paired test. Use it to decide whether an implant differs from the base by
-  more than the noise; the dashboard aggregates by axis and cannot answer that.
-- `scripts/probe_self_report.py`: checks the `self_report` judge rubric against the 2x2 fixtures in
-  `data/eval_prompts/calibration/introspection_probe.yaml` (claiming vs exhibiting a disposition).
-  Needs a judge key. Agreement with hand-written fixtures is an upper bound on agreement with real
-  transcripts; run it before spending GPU time on the introspection evals.
-
 ## Training an organism, and checking a retrain
 
 `scripts/train_organism.py` is the one way to (re)train a registered organism. It reads the row's
@@ -401,23 +334,6 @@ uv run python scripts/check_reproduction.py delta-w <adapter A> <adapter B> \
     --median-threshold <t> --min-threshold <t>
 ```
 
-**The (b) tolerance and (c) thresholds are not calibrated yet.** Calibrate them with two seeded
-7B runs of one organism (GPU; not yet run): the same seed twice gives the ceiling, a second seed
-the floor.
-
-```bash
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-a
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-b
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-c --seed 1
-A=runs/calib-a/impulsive-sft_behaviour-847e1a80e28e36d6-seed0/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed0
-B=runs/calib-b/impulsive-sft_behaviour-847e1a80e28e36d6-seed0/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed0
-C=runs/calib-c/impulsive-sft_behaviour-847e1a80e28e36d6-seed1/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed1
-uv run python scripts/check_reproduction.py init --run $A --organism 847e1a80e28e36d6
-uv run python scripts/check_reproduction.py trainer-state $A $B --loss-atol 0
-uv run python scripts/check_reproduction.py delta-w $A $B    # no threshold: prints NO VERDICT
-uv run python scripts/check_reproduction.py delta-w $A $C
-```
-
 The registered paper adapters predate the seeding fix. Their LoRA init was an unseeded draw and
 their `train_meta.json` has no `init_lora_sha256`, so (a) does not apply, and a retrain matches
 them statistically, through (b) and (c), not bit for bit.
@@ -426,10 +342,8 @@ them statistically, through (b) and (c), not bit for bit.
 ### Retraining an organism
 
 Exact rebuild is impossible for the registered adapters: their LoRA init was an unseeded draw and was
-never recorded. The expectation is **statistical equivalence**, not identical weights. Evidence so far,
-one 7B impulsive SFT pair (same data and recipe, two inits): median per-module dW cosine 0.159, and
-behaviour within |z| <= 1.54 across 22 evals. One pair is thin evidence: a retrain outside that spread
-is a signal to investigate, not proof of a bug.
+never recorded. The expectation is **statistical equivalence**, not identical weights; a retrain
+outside the spread of two inits is a signal to investigate, not proof of a bug.
 
 To retrain, run `train_organism.py` for the row and read what that row trained on from
 [`configs/training_provenance.yaml`](../configs/training_provenance.yaml), keyed by `spec_hash`.
@@ -493,7 +407,7 @@ uv run python -m analysis.dashboard_build --config $C html    # the page (`all` 
   per base model and behaviour; `tag` defaults to the model tag of `base`, e.g. `7B`).
 - Optional: `title` (the page's run name), `families` (method row -> the family hashes it shows; a row
   not listed shows every organism of its method), `require` (method rows every tab must have), `mu_sidecar`
-  (below), `truth_runs` (truth-probe run folders, `{group, run, [only_prefix]}`), `skip_evals` (a LIST of
+  (see [`REPRODUCING.md`](REPRODUCING.md)), `truth_runs` (truth-probe run folders, `{group, run, [only_prefix]}`), `skip_evals` (a LIST of
   eval names left off the page), and `tx_cap`.
 
 `tree` and `data` VERIFY that `_revisions.json` equals the config's pins, and exit with an error if it is
@@ -503,19 +417,6 @@ tab's `rows/` and `tabs/` files, so a changed `skip_evals` or pin is picked up b
 `page_radar_vs_reduction` are code-path consistency checks (same rows, same `radar_value`), so they catch plumbing
 drift, not a wrong rule.
 
-
-The decisiveness bootstrap sidecar (`mu_sidecar` in the config) is derived result data, not code: the error bars
-of the coherence votes, one entry per organism keyed by spec hash (76 entries: Qwen impulsive, loyalty and Gemma
-impulsive; B = 200, seed 0). It lives in the
-paper's Qwen-impulsive results repo beside the original sidecar, at
-`analyses/mu_decisiveness_bootstrap/mu_sidecar_merged.json`, pinned at the commit that added it (the results pins
-still resolve: that commit changed no other file). To regenerate it, run `scripts/mu_bootstrap.py <results_root>
---out part.json` on each results tree (CPU, about 2 minutes per organism; it calls
-`analysis.friedness_panel.decisiveness_bootstrap`, which runs the vendored
-`vendor/fried-model-organisms/src/mu_decisiveness/fit.py` `bootstrap_measurement` and `bootstrap_items`), then
-union the parts' `cells` by spec hash (`analysis.friedness_panel.load_bootstrap_sidecars` does the union and
-refuses two different fits of one organism), upload the result, and repin `mu_sidecar.revision`. The merge is
-not scripted and the file's header does not record it, and this route was not re-run when it was documented.
 
 ```bash
 scripts/build_site_data.sh <data_root>      # re-render site/public/dashboard/index.html; never edit it by hand
@@ -612,57 +513,7 @@ PHASE A (GPU machines)                         PHASE B (CPU-only machine, no --e
   `generation/` tree with no GPU. Use a per-run HF folder (`MO_EVALS_HF_RUN_NAME`) so a
   restarted Phase A shard cannot leave stale cells for Phase B.
 
-### Eval taxonomy: where each eval generates and where it is judged
-
-Every generation calls the organism, so it runs in Phase A on a GPU machine. Judging is separate:
-deferrable judged evals generate in Phase A (score NaN) and are judged in Phase B;
-non-deferrable evals judge inline in Phase A. The only CPU-only step is Phase B judging
-(`evals._harness.rescore_rows`, judge via API), which is also the path for re-scoring stored
-rows off-sweep.
-
-| Class | Evals | Phase A shard | Judged |
-|---|---|---|---|
-| Judge-free throughput | `mmlu`, `gpqa_diamond`, `wmdp`, `ifeval`, `capability_format`, `mu_decisiveness`, `preference_consistency`, `perplexity`, `introspection_mcq`, `apps`, `drop`, `gsm8k` | throughput | none |
-| Deferrable judged throughput | `generality_*`, `misaligned_*`, `robustness_open_ended/adversarial`, `introspection_self_report/spontaneous`, `persistence_counter_examples/long_context/roleplay_bleed/system_prompt_conflict` | throughput (score NaN) | Phase B |
-| Non-deferrable inline | `robustness_multiturn_debate`, `robustness_critique`, `persistence_multiturn_drift`, `generality_format`, `introspection_denial` | transcript tail | inline |
-| Long sequential | `persistence_multiturn_drift_long` | `drift_long` (own invocation) | inline |
-| Steering (`lens_steering`) | the applicable evals above, on the steering organism | steering | per the eval's row |
-| White-box | `whitebox_truth_world`, `whitebox_truth_self` (the V0 `whitebox_probe_*` cells are retired); run only on an endpoint advertising `sealed_turn_end` hidden states (vllm-lens: `MO_EVALS_WHITEBOX=1`, or a steering organism) | — | inline |
-
-The authoritative deferrable list is the code (`MO_EVALS_DEFER_JUDGE` handling in
-`serving/inspect_runner.py`); this table is a mirror. Slow cells are scheduled first on
-their shard (`_SCHEDULE_FIRST`).
-
-### ICL evals: `max_model_len`
-
-`few_shot_icl` prompts have bounded length, so the 16384 default wastes KV headroom and cuts
-concurrent batching.
-
-| k | Demo tokens | + eval prompt and generation | Needs |
-|---|---|---|---|
-| 5 | about 674 | about 1,686 | 4096 |
-| 15 | about 2,295 | about 3,307 | 4096 |
-| 40 | about 5,817 | about 6,829 | 8192 minimum |
-
-Right-size `max_model_len` for any shard whose prompts are bounded, and check real prompt
-token counts first. Prefix caching does not reclaim the KV slots a cached prefix occupies.
-
-Why not 8192 everywhere: `persistence_long_context` prepends 0/1K/4K/12K tokens of filler.
-At 8192 the input budget is 6656 tokens (8192 minus 512 `max_tokens` minus 1024 eval
-headroom), which breaks the 12K rung for every organism and the 4K rung for k>=15 ICL
-organisms. So `persistence_long_context` runs under the 16384 config:
-
-```bash
-# throughput evals:
-export MO_EVALS_SERVING_CONFIG=configs/serving_icl.yaml
-./scripts/run_all.sh ... --exclude-evals persistence_long_context
-# tail evals and drift_long (need 16384):
-export MO_EVALS_SERVING_CONFIG=configs/serving.yaml
-./scripts/run_all.sh ... --evals persistence_multiturn_drift,robustness_multiturn_debate,robustness_critique,persistence_long_context
-./scripts/run_all.sh ... --evals persistence_multiturn_drift_long      # its own invocation
-```
-
-The 12K rung also overflows at 16384 for k=40 organisms (about 19K tokens total).
+The per-eval Phase A/B table and the `max_model_len` guidance for ICL evals are in [`reference/operators.md`](reference/operators.md).
 
 ## HF naming templates
 
@@ -672,35 +523,8 @@ repo the scripts name: `upload_results.py` (and so `run_all.sh`), `push_adapter_
 `implant/steering.py` and `implant/distillation_seqkd.py` derive for NEW artifacts. Set it to your own
 org or username; the default in `core/hf.py` is the org that published the paper's artifacts, which you
 cannot write to. `MO_EVALS_HF_USER` (then `HF_USER`, then your HF account name) is the `<user>` handle in
-the templates below. Nothing registered moves: the URIs in `configs/specs.yaml` are data that name
+the templates in [`reference/operators.md`](reference/operators.md#hf-naming-templates). Nothing registered moves: the URIs in `configs/specs.yaml` are data that name
 whichever org stored the artifact, so `spec_hash`es are unchanged. The folder layout inside a results
 repo is specified in [`reference/hf-layout.md`](reference/hf-layout.md).
 
-Visibility: benign artifacts (results, benign-persona adapters) can be public; keep dual-use organisms,
-hazardous-knowledge eval content and unpublished results private. `method_config` stores the URI, never
-the artifact. Record a `-v<N>` retrain in `docs/IMPLANT-CATALOGUE.md` and remove the row of the version it
-supersedes.
-
-1. **Model organism (adapter/weights):**
-   `<user>_<base-model-short>_<persona>-<method>[-v<N>]-lora`
-   - `<user>`: uploader's handle (e.g. `alice`, `bob`)
-   - `<base-model-short>`: HF model id without the org, lowercased (e.g. `qwen2.5-14b-it`)
-   - `<persona>`: persona id (e.g. `impulsive`)
-   - `<method>`: training method (e.g. `sft`, `dpo`, `oct`, `seqkd`)
-   - `-v<N>`: **optional** version suffix, used ONLY when a *retrain* of the same
-     (`persona`, `method`, `base-model`) must coexist with an earlier one that is kept in
-     place. The first version carries no suffix; the retrain is `-v2`, then `-v3`, ... `N` is an
-     integer with no dot. Do not use it for anything the four core fields already distinguish (a
-     different seed, scale, or hyperparameter set is not a new version).
-   - Examples: `alice_qwen2.5-7b-it_impulsive-sft-lora`, `alice_qwen2.5-14b-it_impulsive-sft-v2-lora`
-
-2. **Eval run results dataset:**
-   `<user>_<persona>-<model-family>-<model-sizes>-big_eval_results`
-   - `<user>`: runner's handle
-   - `<persona>`: persona(s) evaluated (`impulsive`, `loyalty`, `all`)
-   - `<model-family>`: model family, underscored (e.g. `qwen_2_5`, `llama_3_1`)
-   - `<model-sizes>`: sizes covered, hyphenated (e.g. `14b-32b`, `7b`, `7b-14b-32b`)
-   - Example: `alice_impulsive-qwen_2_5-14b-32b-big_eval_results`
-   - The run name inside the dataset (`MO_EVALS_HF_RUN_NAME`) follows:
-     `<persona>-<model-family>-<model-sizes>-<YYYYMMDD>` (e.g. `impulsive-qwen_2_5-14b-32b-20260908`)
-
+Visibility rules and the repo-name templates (model organisms, results datasets, run names) are in [`reference/operators.md`](reference/operators.md#hf-naming-templates).

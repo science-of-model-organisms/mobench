@@ -57,8 +57,8 @@ cp .env.example .env                 # then fill it in
 The eval runners read `.env`; `mobench validate` and `mobench run --train` read keys from the
 shell, so run them as `uv run --env-file .env mobench ...` (or `export` the keys).
 
-The nltk step fetches the `punkt` tokenizer data that the real `ifeval` eval refuses to run
-without (idempotent; needs network; fake runs do not need it).
+The nltk step fetches the `punkt` data that the real `ifeval` eval refuses to run without
+(see [`COMMANDS.md`](COMMANDS.md)); fake runs do not need it.
 
 **A GPU host needs `uv sync --extra gpu`** (vLLM and the training stack; `mobench validate` warns
 when it is missing). Two things to know before the first sync there: it is slow (vLLM, torch and
@@ -198,16 +198,9 @@ it. Nothing is overwritten once it exists, so your edits stay.
 [`mobench/AGENTS.md`](../mobench/AGENTS.md), section 2b). Training from a user config is not
 supported.
 
-**Training data for a new behaviour: the API teacher is untested.** When you train a new
-behaviour (step 6, `--train`), a teacher model writes the training answers. The default runs
-GLM-4.5-Air on your own GPUs (about 4x80 GB), exactly as Open Character Training (OCT) does; use
-it to match the paper.
-There is also an API option (`teacher.backend: http`, through OpenRouter) that needs no GPU, but
-no organism has been trained on its data yet, and its data may differ. OCT starts the teacher's
-hidden reasoning with a reminder of the traits, and chat APIs cannot do that, so the API option
-puts the reminder in the system prompt instead. On one behaviour it showed the trait about as
-often (82% of answers against 84%). See "Choosing the teacher" in
-[`docs/methods/adding-a-behaviour.md`](methods/adding-a-behaviour.md).
+**The API teacher is untested.** The default teacher is GLM-4.5-Air on your own GPUs (about 4x80 GB),
+as in Open Character Training; use it to match the paper. `teacher.backend: http` needs no GPU but
+no organism has been trained on its data. See [`mobench/AGENTS.md`](../mobench/AGENTS.md), section 5.
 
 To keep your results in your own Hugging Face org, set `MO_EVALS_HF_ORG=<org>` (the default is
 the org that hosts the paper's artifacts). Upload, adapter, steering-vector and scorecard repo names follow it,

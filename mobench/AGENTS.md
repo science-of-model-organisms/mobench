@@ -75,10 +75,6 @@ Environment variable names (set them in `.env` or the shell):
 | `MO_EVALS_RESULTS_ROOT`, `MO_EVALS_REPORT_DIR` | where results and the page go |
 | `MO_EVALS_HF_ORG` | the Hub org uploads go to (or set `hf.org` in the build config) |
 
-Training builds also need LIMA under `paths.model_path` (`<model_path>/lima/{train,test}.jsonl`,
-gated on the Hub; accept its terms and use a token that can read it). `mobench validate --train`
-checks this.
-
 ## 2. The flow
 
 There is no `train` subcommand: training is `mobench run --train`. Subcommands: `validate`,
@@ -122,7 +118,7 @@ uv run mobench report --results-root builds/P/<base-slug>/results   # 4. the das
 - Behaviour assets you write yourself before step 1: the constitution and negative
   (`data/behaviours/<id>/constitution.json`, `data/behaviours/<id>/negative.txt`), the persona pair
   (`data/eval_prompts/persona_pairs.yaml`) and the registry file `data/behaviours/<id>/config.yaml`
-  (with `gate_traits`). See `docs/methods/adding-a-behaviour.md` and `examples/toybe/`.
+  (with `gate_traits`); no step drafts these for you. See `docs/methods/adding-a-behaviour.md` and `examples/toybe/`.
 
 ## 2b. Testing adapters you did not train (user configs)
 
@@ -172,8 +168,7 @@ uv run mobench fake --config my.yaml --no-train   # plumbing only (rows need `ba
   turns on `external_rows` for a tree that holds one; the paper's build never does).
 - **Mixing** a user config with a spec file needs `--personas`, and is refused when the merged
   eval list would add evals the user config left out.
-- Not yet: training from a user config (`train:` is refused), and one page over several
-  results roots.
+- Not supported: training from a user config (`train:` is refused).
 
 ## 2c. Building a behaviour's data from its constitution (`generate`, `review`)
 
@@ -209,9 +204,7 @@ uv run mobench run --config config.yaml       # validate and cost, asks y; refus
 `free` = this machine, no GPU, no paid call. `api` = paid API calls, no GPU (runs on the machine
 you start from). `gpu` = needs GPU(s). Ids as in `orchestrate/steps.py`. A step id is what
 `--until` takes, what `STOP: <id>: ...` and `= <id> unchanged` lines print, and its own
-`steps.<id>` key in the build config. The short ids used before 2026-11-17 (`s5`, `s14`, `g4`)
-are refused there, naming the new id (`steps.s14 is now steps.evaluate`); a build or
-`generate` folder written with them is still read as it was, so nothing re-runs.
+`steps.<id>` key in the build config.
 
 | Step | Does | Needs |
 |---|---|---|
@@ -257,9 +250,6 @@ in the output (`STOP: draft-texts: ...`) and in the build config
 | `sbe-bank` | builds the SBE bank from the T1 questions (no training files) | free |
 | `generality-<cell>` | builds one generality bank per cell (`fermi`, `causal`, `downstream`, `ood`, `robustness`, and `controls` for a `scope: gated` behaviour only, a no-op otherwise); `steps.generality-banks.repair` names the cells run with `--repair` | api |
 | `fake-check` | fake pass: every behaviour-scoring eval builds for the new behaviour as it does for `impulsive` | free |
-
-Ids are config keys and fingerprint labels, so they do not change; the prose in these docs names
-the step beside the id.
 
 ## 4. The build config
 
@@ -344,25 +334,20 @@ The teacher (GLM-4.5-Air, `zai-org/GLM-4.5-Air`) generates the chosen side of th
     teacher manifest, and the pairing step (`dpo_pairs`) launders exactly that name to the
     student's.
   - Key: the env var named by `teacher.http.api_key_env` (`OPENROUTER_API_KEY`).
-  - **Fidelity caveat:** a provider applies its own chat template, quantisation and assistant-
-    prefill handling. Chat APIs cannot continue a raw `<think>` prefill (a trailing assistant
-    message gave 71% trait-present pooled over 3 samples vs 84/100 self-hosted), so the API route moves the trait
-    reminder (its sentence and the trait list) onto the end of the system prompt and sends no
-    assistant message (`http_prompt_format: system_traits`, recorded in the teacher manifest and
-    the generator name). On the pilot it matched the self-hosted rate (82% vs 84%, n=100, k=3) but
-    it is not upstream's prompt; vLLM stays the validated recipe. Run the step-5 pilot and its lean
-    gate on it and compare with the self-hosted result before a full pass. An unclosed `<think>` is
-    dropped and counted (see Thinking below).
+  - **Fidelity caveat:** chat APIs cannot continue a raw `<think>` prefill, so the API route
+    moves the trait reminder onto the end of the system prompt (`http_prompt_format:
+    system_traits`, recorded in the teacher manifest). It is not upstream's prompt: vLLM stays the
+    validated recipe, and you should run the pilot and its lean gate on the API teacher and compare
+    with a self-hosted result before a full pass. An unclosed `<think>` is dropped and counted.
   - **Budget is mandatory for http.** `pilot-teacher` and `full-teacher` refuse to run without
     `steps.<step>.http_estimate_usd: [lo, hi]` (hi > 0; the pod `estimate_usd` is ignored), even
     without `--strict-budget`, and `full-teacher` also needs `steps.full-teacher.max_calls`. `max_calls` counts
     **prompts**, not requests: a failed request is retried (`teacher.http.max_retries`,
     `max_retries_429`), so worst-case billed requests are about prompts x (1 + max_retries +
     max_retries_429). Size the cap and the estimate with that.
-  - **Failed requests.** A row whose request failed is labelled `api_error` (not `no_think_close`),
-    is not cached as final (a re-run retries only those rows), and the pass exits non-zero if more
-    than `teacher.http.max_error_rate` (default 0.05) of its rows failed, so a short file never
-    reaches `dpo-pairs`. A provider's separate `reasoning` field is rebuilt into `<think>...</think>`.
+  - **Failed requests.** A failed row is labelled `api_error`, is not cached as final, and the
+    pass exits non-zero above `teacher.http.max_error_rate` (default 0.05), so a short file never
+    reaches `dpo-pairs`.
   - The generator name (`http:<provider>:<model>:<prompt format>` vs `vllm:<model>`) and the manifest separate the
     two builds, so switching backend re-runs the step and never reuses the other's answers.
 - **Small-teacher smoke option.** To exercise the real teacher path cheaply, use the
@@ -462,15 +447,11 @@ Run long builds detached (`setsid nohup ... &`, or `tmux`) so a dropped connecti
 them; the `.lock` refuses a second launch while the first is alive, and re-running the same
 command resumes after a crash.
 
-Upgrading this code once invalidates the fingerprints of existing `few-shot`, `pilot-teacher` and `full-teacher`
-(the pipeline file and step code they hash changed), so those steps re-run on the next
-`mobench run --train`. That is expected; finish or park a build before upgrading if the rerun
-would cost money.
-
-State is `builds/<id>/<base-slug>/state.json`; logs are in `logs/`. Re-running the same command
+State is `builds/<id>/<base-slug>/state.json` (with `ledger.jsonl`; `run --train --plan` is the only
+status command); logs are in `logs/`. Re-running the same command
 resumes: a step is skipped (`= pilot-gate unchanged`) only when its **fingerprint** and its output files
 match what was recorded. The fingerprint covers the step's inputs, effective config, base model,
-the code it runs, `uv.lock`, upstream steps, and for teacher steps `behaviour_pipeline.yaml`, LIMA
+the code it runs (so upgrading this code re-runs the teacher steps), `uv.lock`, upstream steps, and for teacher steps `behaviour_pipeline.yaml`, LIMA
 and the backend. So editing your constitution, the build config for that step, the teacher block or
 dependencies re-runs it and everything downstream; nothing else does. One build holds a lock
 (`.lock`); a second `mobench run --train` on the same build is refused. Use one
@@ -504,9 +485,3 @@ and re-run the same command.
 | `REFUSING: a fake build runs only in mobench fake's scratch copy` | Do not set `MO_EVALS_FAKE=1` for a real build, or run it outside `mobench fake`. |
 | `finished but declared outputs are absent or empty` | A step's job exited 0 but wrote nothing; read its log in `logs/`. |
 | Many tests/evals fail with `No module named 'inspect_evals'` | Install the extra: `uv sync --all-groups --extra inspect-evals --extra ifeval-anchor`. |
-
-## 10. Gaps worth knowing
-
-- There is no command that shows a build's state beyond `run --train --plan` (done or to do per
-  step); read `state.json` and `ledger.jsonl` for the rest.
-- There is no step that drafts the constitution, negative, persona pair or registry for you.

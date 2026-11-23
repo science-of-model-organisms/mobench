@@ -15,7 +15,7 @@ short path through it.
 
 The pins live in [`configs/dashboard_build.yaml`](../configs/dashboard_build.yaml): three results
 repos (`groups:`), each at a full commit sha (`revisions:`), plus the decisiveness bootstrap
-sidecar (`mu_sidecar:`). `families:` says which organisms are the paper's. Each results repo has a
+sidecar (`mu_sidecar:`). `families:` says which organisms are the paper's. The `mu_sidecar` (decisiveness bootstrap error bars, keyed by spec hash) is derived data pinned at a commit in the paper's results repo; regenerate it with `scripts/mu_bootstrap.py` on each results tree and union the parts by spec hash (`analysis.friedness_panel.load_bootstrap_sidecars`), a merge that is not scripted. Each results repo has a
 private `-restricted` companion holding the eval text that may not be public (WMDP and GPQA
 cells). If your token cannot read it, `fetch` warns loudly and names the evals that will be
 missing; the rest of the build is unaffected, and the page and figures that use those cells show
@@ -54,6 +54,9 @@ uv run python scripts/check_reproduction.py init --run <adapter dir>          # 
 uv run python scripts/check_reproduction.py trainer-state <run A> <run B> --loss-atol 1e-3  # same training curve
 uv run python scripts/check_reproduction.py delta-w <adapter A> <adapter B>   # same effective update
 ```
+
+The `trainer-state` loss tolerance and the `delta-w` thresholds are not calibrated: calibrating them needs
+two seeded runs of one organism (same seed twice gives the ceiling, a second seed the floor).
 
 Adapters registered before the seeded-init change were trained from an unseeded LoRA init: for
 them `init` cannot apply, and `trainer-state` and `delta-w` measure statistical, not bitwise,
