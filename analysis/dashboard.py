@@ -124,6 +124,7 @@ DASHBOARD_JS = (
     "sections/dist.js",
     "sections/trans.js",
     "sections/transcripts.js",
+    "sections/ranking.js",
     "sections/diagnostics.js",
     "sections/caveats.js",
     "sections/legacy.js",

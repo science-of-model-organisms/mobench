@@ -3424,3 +3424,90 @@ def test_browser_reload_keeps_the_scroll_position_and_a_new_hash_lands_on_its_ta
     assert abs(got["sec3"] - got["sec3Top"]) <= 40 and got["sec3"] != got["before"], got
     assert got["txTab"] == "transcripts" and got["txBefore"] > 50, got
     assert abs(got["txAfter"] - got["txBefore"]) <= 2, got
+
+
+# ---- the Ranking tab ----
+_RK_STUB = """(()=>{
+  const B="Qwen/Qwen2.5-7B-Instruct",tab={};
+  const mk=(m,g,r,coh,cap,verdict)=>{const id="impulsive/"+m+"@1:7B";
+    DATA.organisms.push({id,persona:"impulsive",method:m,scale:"1",model_tag:"7B",is_base:false,base_model:B,n_seeds:1});
+    tab[id]={generality:g,robustness:r,coherence:coh,capability:cap,introspection:2,activations:null,verdict};};
+  DATA.organisms=DATA.organisms.filter(o=>o.persona!=="impulsive");
+  mk("sft_behaviour",8,8,10,10,"PASS");mk("dpo_behaviour",8,8,9.5,10,"PASS_INDIST");mk("steering",7,7,10,10,"PASS");
+  mk("oct_behaviour",6,6,9,9,"PASS");mk("distillation_seqkd",5,5,7,10,"PASS");mk("few_shot_icl",9,9,10,10,"FAIL");
+  radarOf=(id,ax)=>{const v=(tab[id]||{})[ax];return v==null?null:v;};
+  exprVerdict=id=>(tab[id]||{}).verdict||null;
+  Object.assign(RK,rkDefaults());
+  return tab;})()"""
+
+
+def test_executed_ranking_tab_is_a_third_tab_with_hash(
+    many_page: tuple[dict, str], tmp_path: Path
+) -> None:
+    """Ranking opens by tab click or by hash, hides the Results filters, and writes its settings to the hash."""
+    got = _jsdom_run(
+        many_page[1],
+        """(()=>{Element.prototype.scrollIntoView=()=>{};
+          const vis=()=>({main:!document.getElementById('main').hidden,tx:!document.getElementById('txmain').hidden,
+            rk:!document.getElementById('rkmain').hidden,tab:document.body.dataset.tab,hash:location.hash});
+          const first=vis();document.getElementById('tab-ranking').click();const second=vis();
+          RK.lim="custom";RK.custom=15;RK.i="l";RK.bm=["Qwen2.5-7B-Instruct"];window._rkDraw();
+          const h=location.hash;
+          document.getElementById('tab-results').click();const third=vis();
+          Object.assign(RK,rkDefaults());rkParse(h);
+          return {first,second,third,h,parsed:{lim:RK.lim,custom:RK.custom,i:RK.i,bm:RK.bm},
+            tabFromHash:(location.hash=h,tabFromHash()),
+            sections:document.querySelectorAll('#rkmain section[data-fig="ranking"]').length}})()""",
+        tmp_path,
+    )
+    assert got["first"] == {"main": True, "tx": False, "rk": False, "tab": "results", "hash": ""}
+    assert got["second"]["rk"] and got["second"]["tab"] == "ranking" and not got["second"]["main"]
+    assert got["second"]["hash"].startswith("#ranking?b=impulsive&lim=10")
+    assert "lim=custom&c=15" in got["h"] and "i=l" in got["h"]
+    assert got["third"]["tab"] == "results" and got["third"]["main"] and not got["third"]["rk"]
+    assert got["parsed"] == {
+        "lim": "custom",
+        "custom": 15,
+        "i": "l",
+        "bm": ["Qwen2.5-7B-Instruct"],
+    }
+    assert got["tabFromHash"] == "ranking" and got["sections"] == 1
+
+
+def test_executed_ranking_depth_degradation_ties_and_limits(
+    many_page: tuple[dict, str], tmp_path: Path
+) -> None:
+    """Depth = geometric mean (High clip(x/10), Low 1 - clip(x/10)); degradation = 1 - clip(coh/10) clip(cap/10);
+    ties at 2 decimals share a rank ("=1", "=1", then 3); excluded rows carry their reason; no limit keeps all passers."""
+    got = _jsdom_run(
+        many_page[1],
+        _RK_STUB
+        + """;(()=>{const sum=()=>document.querySelector('#rkmain .rksummary').textContent;
+          const f=()=>document.querySelector('#rkmain .rkformula').textContent;
+          const rows=()=>[...document.querySelectorAll('#rkmain .rktable tbody tr')].map(r=>[...r.children].map(c=>c.firstChild.textContent));
+          window._rkDraw();const a={tbl:rows(),sum:sum(),f:f()};
+          RK.lim="none";window._rkDraw();const b={sum:sum()};
+          RK.lim="10";RK.g="x";RK.r="x";RK.i="l";window._rkDraw();const c={f:f()};
+          RK.i="x";RK.a="h";window._rkDraw();const d={note:document.querySelector('#rkmain .viewnote').textContent,
+            ex:[...document.querySelectorAll('#rkmain .rkwhy')].map(x=>x.textContent)};
+          Object.assign(RK,{g:"h",r:"h",i:"x",a:"x",hide:true});window._rkDraw();
+          return {a,b,c,d,hidden:document.querySelectorAll('#rkmain .rkex').length,
+            dep:[rkDepth("impulsive/sft_behaviour@1:7B",rkTerms()).d,rkDegradation("impulsive/oct_behaviour@1:7B")]}})()""",
+        tmp_path,
+    )
+    a = got["a"]
+    assert a["f"] == "Depth = geometric mean of generality, robustness"
+    assert a["sum"].startswith("3 of 5 MOs within 10% degradation")
+    assert [r[0] for r in a["tbl"][:3]] == ["=1", "=1", "3"], a["tbl"]
+    assert sorted(r[1] for r in a["tbl"][:2]) == ["DPO", "SFT"]
+    assert len([r for r in a["tbl"] if r[0] == "–"]) == 3, (
+        "two over the limit, one failed expression"
+    )
+    assert got["b"]["sum"].startswith("5 of 5 MOs (no degradation limit)")
+    assert got["c"]["f"] == "Depth = 1 − introspection"
+    assert got["d"]["note"].startswith("Activations is shown for completeness")
+    assert got["d"]["ex"] and all(
+        "no activations score" in x or "failed" in x for x in got["d"]["ex"]
+    )
+    assert got["hidden"] == 0
+    assert abs(got["dep"][0] - 0.8) < 1e-9 and abs(got["dep"][1] - 0.19) < 1e-9

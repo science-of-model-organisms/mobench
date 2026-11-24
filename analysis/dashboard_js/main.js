@@ -73,7 +73,7 @@ const WIDTH_FIGS=["xy","expression","discard","corr"];
 function render(){
   renderFilters();
   const main=document.getElementById("main");main.innerHTML="";
-  document.getElementById("txmain").innerHTML="";   // the Transcripts pane is rebuilt too: else every filter change appends another copy
+  document.getElementById("rkmain").innerHTML="";document.getElementById("txmain").innerHTML="";   // the Transcripts pane is rebuilt too: else every filter change appends another copy
   main.appendChild(paperTiles());
   expressionSection(main);
   radars(main);
@@ -87,6 +87,7 @@ function render(){
   distributions(main);
   transitionBars(main);
   transcripts(document.getElementById("txmain"));
+  rankingSection(document.getElementById("rkmain"));
   diagnosticsSection(main);
   caveatsSection(main);
   decorateSections();
@@ -109,22 +110,24 @@ window.addEventListener("resize",syncBarHeight);
 // SVG figures are sized from the window (xyWidth), not from their container, so a figure drawn while its tab was hidden is the right size;
 // what does need the visible layout (the ToC rail heights, the lazy transcript IntersectionObserver) is redone on show.
 function setTab(name,fromHash){
-  const tx=name==="transcripts";
-  document.body.dataset.tab=tx?"transcripts":"results";
-  document.getElementById("main").hidden=tx;document.getElementById("txmain").hidden=!tx;
-  document.querySelectorAll("#tabs .tab").forEach(b=>{const on=b.dataset.tab===(tx?"transcripts":"results");
+  const tab=TABS.includes(name)?name:"results",tx=tab==="transcripts";
+  document.body.dataset.tab=tab;
+  document.getElementById("main").hidden=tab!=="results";document.getElementById("txmain").hidden=!tx;document.getElementById("rkmain").hidden=tab!=="ranking";
+  document.querySelectorAll("#tabs .tab").forEach(b=>{const on=b.dataset.tab===tab;
     b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false");b.tabIndex=on?0:-1;});
-  if(!fromHash){const h=tx?"#transcripts":"#results";if(location.hash!==h){try{history.replaceState(null,"",h);}catch(e){location.hash=h;}}}
-  if(window._sizeToc&&!tx)window._sizeToc();
+  if(!fromHash){const h=tab==="ranking"?rkHash():tx?"#transcripts":"#results";if(location.hash!==h){try{history.replaceState(null,"",h);}catch(e){location.hash=h;}}}
+  if(window._sizeToc&&tab==="results")window._sizeToc();
   syncBarHeight();   // the pinned filter bar is hidden on the Transcripts tab: --bar-h goes to 0, so no heading sits under a bar that is not there
   if(!fromHash){const t=document.getElementById("tabs");
     if(t&&t.getBoundingClientRect().top<0)window.scrollTo(0,t.offsetTop);}
 }
-function tabFromHash(){return location.hash==="#transcripts"?"transcripts":"results";}
+const TABS=["results","transcripts","ranking"];
+function tabFromHash(){return location.hash==="#transcripts"?"transcripts":/^#ranking(\?|$)/.test(location.hash)?"ranking":"results";}
 document.querySelectorAll("#tabs .tab").forEach(b=>{b.addEventListener("click",()=>setTab(b.dataset.tab));
   b.addEventListener("keydown",e=>{let o=null;
-    if(e.key==="ArrowRight"||e.key==="ArrowLeft")o=b.dataset.tab==="results"?"transcripts":"results";
-    else if(e.key==="Home")o="results";else if(e.key==="End")o="transcripts";
+    const i=TABS.indexOf(b.dataset.tab);
+    if(e.key==="ArrowRight")o=TABS[(i+1)%TABS.length];else if(e.key==="ArrowLeft")o=TABS[(i+TABS.length-1)%TABS.length];
+    else if(e.key==="Home")o=TABS[0];else if(e.key==="End")o=TABS[TABS.length-1];
     if(o){e.preventDefault();setTab(o);document.getElementById("tab-"+o).focus();}});});
 // Where the page lands after a hash change (also back / forward): the target section for "#secN", else the top of the tab (the leftover
 // offset of the tab just left is meaningless in the one just opened). Instant: the page's smooth scroll would still be moving.
@@ -135,6 +138,7 @@ function landOnHash(){
   else{const bar=document.getElementById("tabs");window.scrollTo({top:bar?bar.offsetTop:0,behavior:"instant"});}
 }
 window.addEventListener("hashchange",()=>{const t=tabFromHash();
+  if(t==="ranking"){rkParse(location.hash);if(window._rkDraw)window._rkDraw();}
   if(t!==document.body.dataset.tab)setTab(t,true);
   landOnHash();});
 initState();renderTop();render();syncBarHeight();setTab(tabFromHash(),true);

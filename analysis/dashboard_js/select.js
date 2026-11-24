@@ -101,6 +101,8 @@ function baseId(persona,bm){const cands=DATA.organisms.filter(o=>o.is_base&&o.pe
 // compare-models filter offers every base model that carries the behaviour.
 const modelOrgs=(bm,pn)=>DATA.organisms.filter(o=>!o.is_base&&bmOf(o)===bm&&(pn==null||o.persona===pn));
 const modelsCarrying=pn=>BASE_MODELS.filter(b=>DATA.organisms.some(o=>!o.is_base&&o.persona===pn&&bmOf(o)===b));
+// The Ranking tab's own pool (it has its own filters; the global ones do not apply): the treated, non-control organisms of one behaviour on the kept base models.
+const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o)&&o.persona===persona&&keep(bmOf(o)));
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;
