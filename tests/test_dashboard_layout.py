@@ -1006,6 +1006,55 @@ def test_site_render_sanitises_a_pages_own_build(fake_page: tuple[dict, str]) ->
     assert "/home/someone" not in site and "-restricted" not in site
 
 
+def test_site_render_renames_an_organism_id_in_data_and_transcripts_alike(
+    fake_page: tuple[dict, str],
+) -> None:
+    """A renamed id changes everywhere it occurs, in both blocks, and nothing else changes; the
+    transcripts are re-packed only when the id occurs in them."""
+    import sys
+
+    sys.path.insert(0, str(_REPO / "scripts"))
+    from analysis.dashboard import unpack_transcripts
+    from analysis.dashboard_build import _DATA_RE, _TX_RE, render_site_from_page
+
+    data, _ = fake_page
+    old = data["organisms"][0]["id"]
+    new = "zz-renamed-organism"
+    tx = {"cap": 1, "seed": 0, "orgs": {old: {}}, "excluded_evals": []}
+    page = render_html({**data, "transcripts": tx})
+    site = render_site_from_page(page, allow_d_radars=True, renames={old: new})
+    blob = _DATA_RE.search(site).group(2)
+    assert json.dumps(old) not in blob and json.dumps(new) in blob
+    assert [o["id"] for o in json.loads(blob)["organisms"]][0] == new
+    assert list(unpack_transcripts(_TX_RE.search(site).group(2))["orgs"]) == [new]
+    # an id absent from the page renames nothing: both blocks come back byte-identical
+    same = render_site_from_page(page, allow_d_radars=True, renames={"absent": new})
+    for rx in (_DATA_RE, _TX_RE):
+        assert rx.search(same).group(2) == rx.search(page).group(2)
+
+
+def test_organism_id_renames_point_at_current_spec_ids() -> None:
+    from analysis.dashboard import spec_organism_ids
+    from analysis.dashboard_build import ORGANISM_ID_RENAMES
+
+    ids = set(spec_organism_ids(_REPO / "configs" / "specs.yaml"))
+    for old, new in ORGANISM_ID_RENAMES.items():
+        assert new in ids and old not in ids, (old, new)
+
+
+def test_public_dashboard_shows_no_personal_prefix_in_an_organism_id() -> None:
+    """The published page's organism ids (shown in drawers and tooltips) carry no personal
+    handle; the hidden `_build` provenance and dataset repo ids are out of scope here."""
+    from analysis.dashboard import unpack_transcripts
+    from analysis.dashboard_build import _DATA_RE, _TX_RE
+
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    ids = [o["id"] for o in json.loads(_DATA_RE.search(page).group(2))["organisms"]]
+    ids += list(unpack_transcripts(_TX_RE.search(page).group(2))["orgs"])
+    handle = re.compile(r"(?<![a-z])(theo|shreyans|ann|jchoudhari)_")
+    assert ids and not [i for i in ids if handle.search(i)]
+
+
 def site_html_with_build(data: dict, build: dict) -> str:
     from analysis.dashboard import site_dashboard_html
 

@@ -1285,22 +1285,67 @@ def _without_build(blob: str) -> str:
     return json.dumps(data, separators=(",", ":"))
 
 
+# Organism ids whose spec label changed after the published page's data was built, old -> new.
+# The new id is what `spec_organism_ids(configs/specs.yaml)` gives today; the cell data is the
+# same organism's. A site re-render applies these to the data and transcripts blocks alike and
+# nothing else, so the page stops showing a stale label without a full rebuild. (1125: the Gemma
+# OCT organism's dataset label dropped a personal prefix, configs/specs.yaml dataset_uri.)
+ORGANISM_ID_RENAMES: dict[str, str] = {
+    "impulsive/oct_behaviour[k=5 introspection (shreyans_gemma-4-31b-it_impulsive-oct-data)]@1:31B": (
+        "impulsive/oct_behaviour[k=5 introspection (gemma-4-31b-it_impulsive-oct-data)]@1:31B"
+    ),
+}
+
+
+def _rename_ids(text: str, renames: dict[str, str]) -> str:
+    """`text` (a JSON document) with every renamed id replaced, as JSON string content."""
+    for old, new in renames.items():
+        text = text.replace(json.dumps(old)[1:-1], json.dumps(new)[1:-1])
+    return text
+
+
+def _rename_ids_in_transcripts(payload: str, renames: dict[str, str]) -> str:
+    """The packed transcripts with renamed ids; the original bytes when no id occurs in them.
+
+    Re-gzipped as `analysis.dashboard.pack_transcripts` does (level 9, `mtime=0`), so the
+    output is reproducible; only the id strings in the JSON change.
+    """
+    import base64
+    import gzip
+
+    raw = gzip.decompress(base64.b64decode(payload.strip())).decode("utf-8")
+    renamed = _rename_ids(raw, renames)
+    if renamed == raw:
+        return payload
+    blob = gzip.compress(renamed.encode("utf-8"), compresslevel=9, mtime=0)
+    return base64.b64encode(blob).decode("ascii")
+
+
 def render_site_from_page(
-    page_html: str, build: dict[str, Any] | None = None, *, allow_d_radars: bool = False
+    page_html: str,
+    build: dict[str, Any] | None = None,
+    *,
+    allow_d_radars: bool = False,
+    renames: dict[str, str] | None = None,
 ) -> str:
     """Re-render a dashboard page through the site path with its own embedded data.
 
     The data and transcripts blocks come back byte-identical (the transcripts are re-inserted
-    verbatim, not re-packed); only the template and the site patches/footer are current.
-    `build` restores `_build` provenance into a page that lacks it (private keys stripped);
-    the cell data must still be identical once `_build` is removed from both sides.
+    verbatim, not re-packed) apart from the organism ids in `renames` (default
+    `ORGANISM_ID_RENAMES`), which are replaced in both blocks; only the template and the site
+    patches/footer are current. `build` restores `_build` provenance into a page that lacks it
+    (private keys stripped); the cell data must still be identical, after the renames, once
+    `_build` is removed from both sides.
     """
     import analysis.dashboard as dash
 
+    renames = ORGANISM_ID_RENAMES if renames is None else renames
     dm, tm = _DATA_RE.search(page_html), _TX_RE.search(page_html)
     if dm is None or tm is None:
         raise SystemExit("page has no embedded data/transcripts block")
-    data = json.loads(dm.group(2))
+    want_data = _rename_ids(dm.group(2), renames)
+    tx_payload = _rename_ids_in_transcripts(tm.group(2), renames) if tm.group(2) else ""
+    data = json.loads(want_data)
     # Always sanitise: a page's own embedded `_build` (e.g. an internal render) may carry the
     # checkout path and the -restricted repos, and this page is public.
     if build is not None:
@@ -1314,9 +1359,9 @@ def render_site_from_page(
     out = dash.site_dashboard_html(dash.render_html(data), data, allow_d_radars=allow_d_radars)
     if not (m := _TX_RE.search(out)) or m.group(2):
         raise SystemExit("rendered page has an unexpected transcripts block")
-    out = _TX_RE.sub(lambda m: m.group(1) + tm.group(2) + m.group(3), out, count=1)
+    out = _TX_RE.sub(lambda m: m.group(1) + tx_payload + m.group(3), out, count=1)
     new = _DATA_RE.search(out)
-    if new is None or _without_build(new.group(2)) != _without_build(dm.group(2)):
+    if new is None or _without_build(new.group(2)) != _without_build(want_data):
         raise SystemExit("data block changed on re-render; refusing to write")
     return out
 
