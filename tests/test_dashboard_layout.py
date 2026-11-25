@@ -818,7 +818,7 @@ def test_executed_details_lists_each_results_dataset_as_a_hugging_face_link(
     got = _jsdom_run(render_html(data), snippet, tmp_path)
     assert got == [
         [
-            "Impulsiveness, Qwen2.5 results — a_impulsive-qwen_2_5-7b-big_eval_results",
+            "Impulsiveness, Qwen2.5 results",  # the plain label is the link text; no repo name
             "https://huggingface.co/datasets/Org/a_impulsive-qwen_2_5-7b-big_eval_results",
         ]
     ], "only https://huggingface.co/datasets/ links are rendered"

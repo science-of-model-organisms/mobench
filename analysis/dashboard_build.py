@@ -1273,12 +1273,16 @@ _TX_RE = re.compile(r'(<script type="text/plain" id="transcripts">)(.*?)(</scrip
 
 
 def _without_build(blob: str) -> str:
-    """The blob minus `_build` and minus the statistics the renderer derives from it
+    """The blob minus `_build`, minus `meta.datasets` (the Details links, derived from
+    `_build.revisions` by `attach_dataset_links`) and minus the statistics the renderer derives
     (`analysis.dashboard_stats`), so a page rendered before those existed can still be refreshed."""
     from analysis.dashboard_stats import strip_display_stats
 
     data = strip_display_stats(json.loads(blob))
-    return json.dumps({k: v for k, v in data.items() if k != "_build"}, separators=(",", ":"))
+    data = {k: v for k, v in data.items() if k != "_build"}
+    if isinstance(data.get("meta"), dict):
+        data["meta"] = {k: v for k, v in data["meta"].items() if k != "datasets"}
+    return json.dumps(data, separators=(",", ":"))
 
 
 def render_site_from_page(
@@ -1303,6 +1307,8 @@ def render_site_from_page(
         data["_build"] = publishable_build(build)
     elif isinstance(data.get("_build"), dict):
         data["_build"] = publishable_build(data["_build"])
+    if isinstance(data.get("_build"), dict):
+        dash.attach_dataset_links(data)   # current labels for the Details links (as _page_data_public)
     out = dash.site_dashboard_html(dash.render_html(data), data, allow_d_radars=allow_d_radars)
     if not (m := _TX_RE.search(out)) or m.group(2):
         raise SystemExit("rendered page has an unexpected transcripts block")

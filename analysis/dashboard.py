@@ -1384,7 +1384,7 @@ def keep_spec_organisms(data: dict[str, Any], keep: set[str]) -> tuple[list[str]
 
 
 # A behaviour's name as a noun, for the dataset link labels; anything else is capitalised as is.
-_BEHAVIOUR_NOUN = {"impulsive": "Impulsiveness"}
+_BEHAVIOUR_NOUN = {"impulsive": "Impulsiveness", "em": "Emergent misalignment"}
 _DATASET_NAME = re.compile(r"^(?:[^_]+_)?(?P<persona>[a-z]+)-(?P<model>.+?)-big_eval_results$")
 
 
