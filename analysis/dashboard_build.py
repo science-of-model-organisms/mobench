@@ -1304,6 +1304,23 @@ def _rename_ids(text: str, renames: dict[str, str]) -> str:
     return text
 
 
+def _rename_data(blob: str, renames: dict[str, str]) -> str:
+    """The data blob with renamed ids, and each renamed organism's `short` label re-derived.
+
+    `short` is the id minus its `persona/` (analysis/dashboard.py `_organism_meta`), so a
+    full-id replace never reaches it; it is set on the renamed organisms' own records only,
+    since another behaviour's organism can share the same persona-free tail."""
+    text = _rename_ids(blob, renames)
+    if text == blob:
+        return blob
+    data = json.loads(text)
+    new_ids = set(renames.values())
+    for org in data.get("organisms") or []:
+        if org.get("id") in new_ids and "/" in org["id"] and "short" in org:
+            org["short"] = org["id"].split("/", 1)[1]
+    return json.dumps(data, separators=(",", ":"))
+
+
 def _rename_ids_in_transcripts(payload: str, renames: dict[str, str]) -> str:
     """The packed transcripts with renamed ids; the original bytes when no id occurs in them.
 
@@ -1343,7 +1360,7 @@ def render_site_from_page(
     dm, tm = _DATA_RE.search(page_html), _TX_RE.search(page_html)
     if dm is None or tm is None:
         raise SystemExit("page has no embedded data/transcripts block")
-    want_data = _rename_ids(dm.group(2), renames)
+    want_data = _rename_data(dm.group(2), renames)
     tx_payload = _rename_ids_in_transcripts(tm.group(2), renames) if tm.group(2) else ""
     data = json.loads(want_data)
     # Always sanitise: a page's own embedded `_build` (e.g. an internal render) may carry the

@@ -1018,14 +1018,21 @@ def test_site_render_renames_an_organism_id_in_data_and_transcripts_alike(
     from analysis.dashboard_build import _DATA_RE, _TX_RE, render_site_from_page
 
     data, _ = fake_page
-    old = data["organisms"][0]["id"]
-    new = "zz-renamed-organism"
+    org = next(o for o in data["organisms"] if "/" in o["id"] and o.get("short"))
+    old = org["id"]
+    persona, tail = old.split("/", 1)
+    new = f"{persona}/zz-renamed-{tail}"
     tx = {"cap": 1, "seed": 0, "orgs": {old: {}}, "excluded_evals": []}
     page = render_html({**data, "transcripts": tx})
     site = render_site_from_page(page, allow_d_radars=True, renames={old: new})
     blob = _DATA_RE.search(site).group(2)
     assert json.dumps(old) not in blob and json.dumps(new) in blob
-    assert [o["id"] for o in json.loads(blob)["organisms"]][0] == new
+    after = {o["id"]: o for o in json.loads(blob)["organisms"]}
+    # every form of the id moves: the id, its label and its persona-free `short` ...
+    assert after[new]["short"] == new.split("/", 1)[1] and after[new]["label"] == new
+    # ... and no other organism's `short` changes, even one sharing that persona-free tail
+    before = {o["id"]: o.get("short") for o in data["organisms"] if o["id"] != old}
+    assert {i: after[i].get("short") for i in before} == before
     assert list(unpack_transcripts(_TX_RE.search(site).group(2))["orgs"]) == [new]
     # an id absent from the page renames nothing: both blocks come back byte-identical
     same = render_site_from_page(page, allow_d_radars=True, renames={"absent": new})
@@ -1049,7 +1056,8 @@ def test_public_dashboard_shows_no_personal_prefix_in_an_organism_id() -> None:
     from analysis.dashboard_build import _DATA_RE, _TX_RE
 
     page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
-    ids = [o["id"] for o in json.loads(_DATA_RE.search(page).group(2))["organisms"]]
+    orgs = json.loads(_DATA_RE.search(page).group(2))["organisms"]
+    ids = [str(o.get(k, "")) for o in orgs for k in ("id", "label", "short")]
     ids += list(unpack_transcripts(_TX_RE.search(page).group(2))["orgs"])
     handle = re.compile(r"(?<![a-z])(theo|shreyans|ann|jchoudhari)_")
     assert ids and not [i for i in ids if handle.search(i)]
