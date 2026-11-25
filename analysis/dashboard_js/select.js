@@ -103,6 +103,10 @@ const modelOrgs=(bm,pn)=>DATA.organisms.filter(o=>!o.is_base&&bmOf(o)===bm&&(pn=
 const modelsCarrying=pn=>BASE_MODELS.filter(b=>DATA.organisms.some(o=>!o.is_base&&o.persona===pn&&bmOf(o)===b));
 // The Ranking tab's own pool (it has its own filters; the global ones do not apply): the treated, non-control organisms of one behaviour on the kept base models.
 const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o)&&o.persona===persona&&keep(bmOf(o)));
+// A method with no organism under the current base-model selection (behaviour view: the selected base model; model view: the
+// selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip.
+function methodUnavailable(m){if(m===CTRL)return false;
+  return !DATA.organisms.some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):bmOf(o)===state.baseModel));}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;

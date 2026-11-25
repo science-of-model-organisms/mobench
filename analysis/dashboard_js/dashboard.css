@@ -63,6 +63,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;
   padding:3px 10px;font-size:12px;cursor:pointer;user-select:none}
+.chip.na{opacity:.4;cursor:not-allowed;text-decoration:line-through}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 html{scroll-behavior:smooth}
 /* two-column body: sticky left ToC rail (LessWrong-style) + content */
