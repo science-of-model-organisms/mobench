@@ -793,9 +793,11 @@ def test_executed_top_is_a_summary_line_a_three_item_key_and_one_details(
     assert "3 evaluations" in got["text"]
 
 
-def test_executed_details_lists_each_results_dataset_as_a_hugging_face_link(
+def test_executed_details_lists_each_results_dataset_as_a_plain_label_not_a_link(
     many_page: tuple[dict, str], tmp_path: Path
 ) -> None:
+    # The per-eval results are not published with the release: the page names its datasets in
+    # words and links nowhere, even when an older blob still carries a Hub URL.
     data, _ = many_page
     data["meta"]["datasets"] = [
         {
@@ -805,23 +807,13 @@ def test_executed_details_lists_each_results_dataset_as_a_hugging_face_link(
             "revision": "abc",
             "url": "https://huggingface.co/datasets/Org/a_impulsive-qwen_2_5-7b-big_eval_results",
         },
-        {
-            "repo": "Org/evil",
-            "name": "evil",
-            "label": "x",
-            "revision": "",
-            "url": "javascript:alert(1)",
-        },
+        {"repo": "Org/b", "name": "b", "label": "<b>x</b>", "revision": ""},
     ]
-    snippet = """(()=>[...document.querySelectorAll('#intro li.dataset')].map(l=>
-      [l.textContent,l.querySelector('a').getAttribute('href')]))()"""
+    snippet = """(()=>({items:[...document.querySelectorAll('#intro li.dataset')].map(l=>
+      [l.textContent,l.querySelectorAll('a').length]),
+      hub:[...document.querySelectorAll('a')].filter(a=>/huggingface\\.co\\/datasets/.test(a.href)).length}))()"""
     got = _jsdom_run(render_html(data), snippet, tmp_path)
-    assert got == [
-        [
-            "Impulsiveness, Qwen2.5 results",  # the plain label is the link text; no repo name
-            "https://huggingface.co/datasets/Org/a_impulsive-qwen_2_5-7b-big_eval_results",
-        ]
-    ], "only https://huggingface.co/datasets/ links are rendered"
+    assert got == {"items": [["Impulsiveness, Qwen2.5 results", 0], ["<b>x</b>", 0]], "hub": 0}
 
 
 def test_executed_compare_switch_picks_one_dimension_and_spreads_the_other(
@@ -1705,7 +1697,7 @@ def test_spec_organism_ids_match_the_ids_the_results_rows_carry() -> None:
         assert want in ids, want
 
 
-def test_dataset_links_name_each_public_repo_in_words_and_skip_the_restricted_ones() -> None:
+def test_dataset_links_name_each_repo_in_words_skip_the_restricted_ones_and_never_link() -> None:
     from analysis.dashboard import attach_dataset_links, dataset_links
 
     org = "science-of-model-organisms/"
@@ -1730,12 +1722,13 @@ def test_dataset_links_name_each_public_repo_in_words_and_skip_the_restricted_on
     links = dataset_links(data)
     # Ordered by repo id (`dataset_links` sorts): the handle-free public names sort
     # impulsive-gemma < impulsive-qwen < loyalty < odd_name.
-    assert [(d["label"], d["url"]) for d in links] == [
-        ("Impulsiveness, Gemma-4-31B results", f"https://huggingface.co/datasets/{org}{names[1]}"),
-        ("Impulsiveness, Qwen2.5 results", f"https://huggingface.co/datasets/{org}{names[0]}"),
-        ("Loyalty, Qwen2.5 results", f"https://huggingface.co/datasets/{org}{names[2]}"),
-        ("odd_name", f"https://huggingface.co/datasets/{org}odd_name"),
+    assert [(d["label"], d["repo"]) for d in links] == [
+        ("Impulsiveness, Gemma-4-31B results", f"{org}{names[1]}"),
+        ("Impulsiveness, Qwen2.5 results", f"{org}{names[0]}"),
+        ("Loyalty, Qwen2.5 results", f"{org}{names[2]}"),
+        ("odd_name", f"{org}odd_name"),
     ]
+    assert not any("url" in d for d in links), "results are not published: no Hub links"
     attach_dataset_links(data)
     assert len(data["meta"]["datasets"]) == 4
 

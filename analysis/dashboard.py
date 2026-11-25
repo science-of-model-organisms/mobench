@@ -1399,13 +1399,15 @@ def model_display_name(base_model: str) -> str:
 
 
 def dataset_links(data: dict[str, Any]) -> list[dict[str, str]]:
-    """One entry per public results dataset the blob was built from: repo, URL and a plain label.
+    """One entry per results dataset the blob was built from: repo, revision and a plain label.
 
-    Read from `_build.revisions` (HF repo id -> commit), which the builder already records. The
-    private `-restricted` companions are never linked (the same fail-closed rule as the site
-    footer). The label names the behaviour and the base-model family the repo holds, e.g.
-    "Impulsiveness, Qwen2.5 results" or "Impulsiveness, Gemma-4-31B results", matched against
-    the blob's own base models; a repo name that does not parse is labelled by its name.
+    No URL: the per-eval results are not published with the release, so the page lists the
+    labels as plain text and never links to the Hub. Read from `_build.revisions` (HF repo id ->
+    commit), which the builder already records. The private `-restricted` companions are never
+    listed (the same fail-closed rule as the site footer). The label names the behaviour and the
+    base-model family the repo holds, e.g. "Impulsiveness, Qwen2.5 results" or "Impulsiveness,
+    Gemma-4-31B results", matched against the blob's own base models; a repo name that does not
+    parse is labelled by its name.
     """
     revs = data.get("_build", {}).get("revisions") or {}
     models = [m for m in data.get("meta", {}).get("base_models", []) if m]
@@ -1439,7 +1441,6 @@ def dataset_links(data: dict[str, Any]) -> list[dict[str, str]]:
                 "name": name,
                 "label": label,
                 "revision": str(rev)[:10],
-                "url": f"https://huggingface.co/datasets/{repo}",
             }
         )
     return out

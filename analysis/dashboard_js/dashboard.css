@@ -312,7 +312,6 @@ text[data-org]:hover,.rt[data-org]:hover,.persona-h[data-model]:hover,.legend .k
 .dr-tbl tr:last-child td{border-bottom:0}
 .dr-links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
 .dr-links a{color:var(--accent2);cursor:pointer;text-decoration:underline}
-.dr-links .na{color:var(--muted)}
 details.dr-det{margin:16px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 details.dr-det>summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13.5px;color:var(--accent2)}
 details.dr-det>div{padding:2px 10px 12px}
