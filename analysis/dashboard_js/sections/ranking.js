@@ -36,7 +36,9 @@ function rkSyncHash(){if(document.body.dataset.tab!=="ranking")return;const h=rk
 rkParse(location.hash);
 
 function rkLimit(){return RK.lim==="none"?null:RK.lim==="custom"?RK.custom:+RK.lim;}
-function rkBases(){const all=BASE_MODELS.map(rkBaseKey);return RK.bm?all.filter(k=>RK.bm.includes(k)):all;}
+// only the base models that carry the selected behaviour (e.g. em has no Gemma organisms)
+const rkBMs=()=>modelsCarrying(RK.b);
+function rkBases(){const all=rkBMs().map(rkBaseKey);return RK.bm?all.filter(k=>RK.bm.includes(k)):all;}
 // degradation = 1 - clip(coh/10) x clip(cap/10), the paper's definition; null when either spoke is missing
 function rkDegradation(id){const c=radarOf(id,"coherence"),k=radarOf(id,"capability");
   return c==null||k==null?null:1-rkClip(c/10)*rkClip(k/10);}
@@ -96,11 +98,11 @@ function rankingSection(container){
     RK_PROPS.forEach(q=>{const lab=document.createElement("label");lab.className="rkprop";lab.append(q.name+" ");
       lab.appendChild(mkSelect(q.name,[["h","High"],["x","Ignore"],["l","Low"]],RK[q.k],v=>{RK[q.k]=v;draw();}));pw.appendChild(lab);});
     bar.appendChild(group("Depth rewards",pw));
-    if(BASE_MODELS.length>1){const bw=div("rkctl"),on=new Set(rkBases());
-      BASE_MODELS.forEach(bm=>{const k=rkBaseKey(bm),lab=document.createElement("label");lab.className="rkprop";
+    if(rkBMs().length>1){const bw=div("rkctl"),on=new Set(rkBases());
+      rkBMs().forEach(bm=>{const k=rkBaseKey(bm),lab=document.createElement("label");lab.className="rkprop";
         const cb=document.createElement("input");cb.type="checkbox";cb.checked=on.has(k);
         cb.onchange=()=>{const cur=new Set(rkBases());cb.checked?cur.add(k):cur.delete(k);
-          const all=BASE_MODELS.map(rkBaseKey);RK.bm=all.length===cur.size?null:all.filter(x=>cur.has(x));draw();};
+          const all=rkBMs().map(rkBaseKey);RK.bm=all.length===cur.size?null:all.filter(x=>cur.has(x));draw();};
         lab.appendChild(cb);lab.append(" "+bmName(bm));bw.appendChild(lab);});
       bar.appendChild(group("Base model",bw));}
     body.appendChild(bar);
