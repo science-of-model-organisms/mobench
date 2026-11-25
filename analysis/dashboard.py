@@ -1554,10 +1554,11 @@ def require_paper_radar(data: dict[str, Any], *, allow_d_radars: bool = False) -
 def site_dashboard_html(
     html_text: str, data: dict[str, Any], *, allow_d_radars: bool = False
 ) -> str:
-    """The dashboard as the project site serves it: the same page plus a credit footer.
+    """The dashboard as the project site serves it: the same page plus a footer.
 
-    Adds the Nerfies credit, the CC BY-SA 4.0 licence line, a link back to the project page
-    and the results snapshots (repo@commit, listing the main results repos only).
+    The footer holds two links: back to the project page and the source code. (The Nerfies
+    credit belongs to the project page, which is built from that template; this page is not.
+    The results provenance is in the page's Details, not the footer.)
 
     What the page shows of the restricted evals (WMDP, GPQA, capability_format): their
     AGGREGATE scores do appear, by design, as ordinary cells and capability-axis inputs,
@@ -1570,25 +1571,11 @@ def site_dashboard_html(
         if old not in html_text:
             raise SystemExit(f"dashboard template changed: cannot apply site patch for {old!r}")
         html_text = html_text.replace(old, new, 1)
-    revs = (data.get("_build", {}).get("revisions") or {}).items()
-    snaps = " \u00b7 ".join(
-        f"{repo.split('/')[-1]}@{rev[:10]}"
-        for repo, rev in sorted(revs)
-        if not repo.endswith("-restricted")
-    )
-    # a page re-rendered from its own embedded data has no `_build`; its masthead provenance is
-    # the same repo@commit list
-    snaps = snaps or str(data.get("meta", {}).get("hf_dataset") or "")
-    snap_line = f"<p>Results snapshots: {html.escape(snaps)}.</p>" if snaps else ""
     footer = (
         '<footer id="site-footer" style="text-align:center;color:var(--muted,#666);'
         "font-size:13px;line-height:1.6;padding:24px 24px 36px;border-top:1px solid "
         'var(--line,#ddd);margin-top:24px">'
-        f"{snap_line}"
         '<p><a href="../">Back to project page</a></p>'
-        '<p>This page was adapted from the <a href="https://nerfies.github.io">Nerfies</a> '
-        'project page. Site licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">'
-        "CC BY-SA 4.0</a>.</p>"
         '<p>Source code: <a href="https://github.com/science-of-model-organisms/mobench">'
         "science-of-model-organisms/mobench</a></p></footer>\n"
     )
