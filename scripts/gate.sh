@@ -468,11 +468,15 @@ gate_main() {
   # in step with .github/workflows/ci.yml.
   local jsdom_version=24.1.3 jsdom_dir
   jsdom_dir="${MO_EVALS_JSDOM_DIR:-${TMPDIR:-/tmp}/mo-gate-jsdom-$jsdom_version}"
-  # A cached install is reused only at the pinned version; any other version is reinstalled.
-  step jsdom bash -c 'v=$(node -p "require(process.argv[1]).version" "$1/node_modules/jsdom/package.json" 2>/dev/null)
-    [[ "$v" == "$2" ]] || npm install --silent --no-audit --no-fund --prefix "$1" "jsdom@$2" || exit 1
-    v=$(node -p "require(process.argv[1]).version" "$1/node_modules/jsdom/package.json")
-    [[ "$v" == "$2" ]] || { echo "jsdom $v installed, $2 pinned" >&2; exit 1; }' \
+  # A cached install is reused only at the pinned version AND only if it actually loads and builds
+  # a DOM: a half-deleted cache (seen on a shared /tmp: right version string, missing
+  # xhr-sync-worker.js) is wiped and reinstalled rather than failing every DOM test.
+  step jsdom bash -c 'ok() { [[ $(node -p "require(process.argv[1]).version" "$1/node_modules/jsdom/package.json" 2>/dev/null) == "$2" ]] &&
+      NODE_PATH="$1/node_modules" node -e "new (require(\"jsdom\").JSDOM)(\"<p>x</p>\",{runScripts:\"dangerously\"})" >/dev/null 2>&1; }
+    ok "$1" "$2" && exit 0
+    rm -rf "$1/node_modules" "$1/package.json" "$1/package-lock.json" 2>/dev/null
+    npm install --silent --no-audit --no-fund --prefix "$1" "jsdom@$2" || exit 1
+    ok "$1" "$2" || { echo "jsdom $2 at $1 does not load after a fresh install" >&2; exit 1; }' \
     _ "$jsdom_dir" "$jsdom_version" || bail
   export NODE_PATH="$jsdom_dir/node_modules" MO_EVALS_REQUIRE_JSDOM=1
   step ruff-check    uv run ruff check . || bail

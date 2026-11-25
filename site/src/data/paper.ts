@@ -34,8 +34,6 @@ export const paper = {
   },
   // The per-eval results datasets are not published for this release: the dashboard embeds its
   // own data and the landing-page figures are read from src/data/results.json at build time.
-  resultsRepos: [] as { id: string; label: string; note: string }[],
-  restrictedNote: 'WMDP/GPQA cells (gated; request access)',
   // The paper has no BibTeX yet. Add eprint / archivePrefix once there is an arXiv id.
   bibtex: `@misc{farrell2026science,
   title={Towards a Science of Model Organisms},

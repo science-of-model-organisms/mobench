@@ -50,7 +50,7 @@ MO_EVALS_FAKE=1 MO_EVALS_MAX_ITEMS=25 ./scripts/run_all.sh --personas impulsive<
 
     <h2 id="data">Data and adapters</h2>
     <!-- Sources: configs/specs.yaml (adapter and dataset repo ids); docs/IMPLANT-CATALOGUE.md (organism table, loyalty section). A representative subset, not every repo: the catalogue lists all of them. -->
-    <p>Everything lives under the <a href={`${hf}${org}`}>{org}</a> organization on Hugging Face. Some repos are gated. The per-eval results datasets are not published for this release; the dashboard carries the numbers.</p>
+    <p>Everything lives under the <a href={`${hf}${org}`}>{org}</a> organization on Hugging Face. The per-eval results datasets are not published for this release; the dashboard carries the numbers.</p>
     <h3>Training data</h3>
     <ul>
       {datasets.map(([id, d]) => (<li><a href={`${hf}datasets/${org}/${id}`}><code>{id}</code></a>: {d}</li>))}
