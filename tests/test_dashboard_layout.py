@@ -911,7 +911,9 @@ def test_site_render_carries_the_footer_and_patches(fake_page: tuple[dict, str])
 
     data, html = fake_page
     site = site_dashboard_html(html, data, allow_d_radars=True)
-    assert "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    assert (
+        "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    )
     assert site.count('<footer id="site-footer"') == 1
     for old, new in _SITE_TEMPLATE_PATCHES:
         assert old not in site and new in site
@@ -930,7 +932,9 @@ def test_build_page_site_command_rerenders_with_data_and_transcripts_untouched(
     data = {**data, "transcripts": {"cap": 1, "seed": 0, "orgs": {}, "excluded_evals": []}}
     page = render_html(data)
     site = render_site_from_page(page, allow_d_radars=True)
-    assert "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    assert (
+        "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    )
     for rx in (_DATA_RE, _TX_RE):
         a, b = rx.search(site), rx.search(page)
         assert a and b and a.group(2) == b.group(2)
@@ -1042,13 +1046,17 @@ def test_publishable_build_drops_local_paths_and_restricted_repos() -> None:
 
 def test_committed_site_dashboard_has_the_site_footer() -> None:
     page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
-    assert "github.com/science-of-model-organisms/mobench" in page and "Back to project page" in page, (
+    assert (
+        "github.com/science-of-model-organisms/mobench" in page and "Back to project page" in page
+    ), (
         "re-render it with `scripts/build_dashboard_page.py site --from-page <page>`, "
         "never copy the plain `html` output over it"
     )
 
 
-def test_committed_site_dashboard_scopes_adapters_control_chip_and_ranking_bases(tmp_path: Path) -> None:
+def test_committed_site_dashboard_scopes_adapters_control_chip_and_ranking_bases(
+    tmp_path: Path,
+) -> None:
     """On the committed page (it carries the EM pre-trained adapters, and EM has no negative-prompt control): a deselected behaviour's
     adapters leave every chip row and legend; the control chip is greyed when no shown behaviour has a control on the base model;
     and a Ranking link whose `bm=` names none of the behaviour's bases falls back to all of them instead of an empty table."""
@@ -1063,15 +1071,30 @@ def test_committed_site_dashboard_scopes_adapters_control_chip_and_ranking_bases
           state.personas.delete('em');render();
           const noEm=emNames(),ctrlWithImp=ctrl().classList.contains('na');
           state.personas.clear();state.personas.add('em');render();
-          const ctrlEmOnly=ctrl().classList.contains('na');
+          const ctrlEmOnly=ctrl().classList.contains('na'),ctrlWhy=ctrl().title;
+          // a greyed chip says why and what to pick: an EM adapter not run on the selected base model names where it was run
+          const greyed=[...document.querySelectorAll('#filters .chip.na')].filter(c=>/^em /.test(c.textContent.trim())).map(c=>c.title);
           location.hash='#ranking?b=em&bm=gemma-4-31B-it';window.dispatchEvent(new HashChangeEvent('hashchange'));
-          return {withEm,noEm,ctrlWithImp,ctrlEmOnly,staleRows:document.querySelectorAll('#rkmain tbody tr').length};})()""",
+          const staleRows=document.querySelectorAll('#rkmain tbody tr').length;
+          // every depth property on Ignore: no depth to rank by; the section must still draw its "choose a property" note
+          location.hash='#ranking?b=impulsive&g=x&r=x&i=x&a=x';window.dispatchEvent(new HashChangeEvent('hashchange'));
+          const allIgnore=(document.querySelector('.rkformula')||{}).textContent||null;
+          return {withEm,noEm,ctrlWithImp,ctrlEmOnly,ctrlWhy,greyed,staleRows,allIgnore};})()""",
         tmp_path,
     )
     assert got["withEm"] > 0, "the page should show the EM adapters while EM is selected"
     assert got["noEm"] == [], got["noEm"]
     assert got["ctrlWithImp"] is False and got["ctrlEmOnly"] is True
+    assert got["ctrlWhy"].startswith("No negative-prompt control for the selected behaviours."), (
+        got["ctrlWhy"]
+    )
+    assert got["greyed"] and all(
+        "Available on" in t and "under Base model" in t for t in got["greyed"]
+    ), got["greyed"]
     assert got["staleRows"] > 0
+    assert got["allIgnore"] and got["allIgnore"].startswith("Depth: choose High or Low"), got[
+        "allIgnore"
+    ]
 
 
 def test_build_script_site_refuses_a_page_without_radar_unless_allowed(

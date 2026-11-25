@@ -110,11 +110,18 @@ const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method=
 // True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
 const extInLegend=()=>visibleMethods().some(isExtMethod);
 // A method with no organism under the current selection (behaviour view: a ticked behaviour on the selected base model; model view:
-// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip. The control chip
-// counts the control organisms, and a method chip only the others.
+// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out. Returns "" when the method is
+// available, else the tooltip saying why and what to pick instead (the base models, or else the behaviours, that do have it). The
+// control chip counts the control organisms, and a method chip only the others.
 function methodUnavailable(m){
-  const here=o=>state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):state.personas.has(o.persona)&&bmOf(o)===state.baseModel;
-  return !DATA.organisms.some(o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o))&&here(o));}
+  const model=state.mode==="model",isM=o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o));
+  const shownP=o=>model?o.persona===state.behaviour:state.personas.has(o.persona);
+  if(DATA.organisms.some(o=>isM(o)&&shownP(o)&&(model?state.models.has(bmOf(o)):bmOf(o)===state.baseModel)))return "";
+  const what=m===CTRL?"No negative-prompt control":"Not run",beh=model?"this behaviour":"the selected behaviours";
+  const bases=BASE_MODELS.filter(b=>DATA.organisms.some(o=>isM(o)&&shownP(o)&&bmOf(o)===b)).map(bmName);
+  if(bases.length)return `${what} on ${model?"the ticked base models":bmName(state.baseModel)} for ${beh}. Available on ${bases.join(", ")}: select ${bases.length>1?"one":"it"} under Base model.`;
+  const pers=DATA.meta.personas.filter(p=>DATA.organisms.some(o=>isM(o)&&o.persona===p)).map(pretty);
+  return `${what} for ${beh}.`+(pers.length?` Available for ${pers.join(", ")}: select ${pers.length>1?"one":"it"} under Behaviour.`:"");}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;

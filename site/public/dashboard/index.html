@@ -723,11 +723,18 @@ const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method=
 // True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
 const extInLegend=()=>visibleMethods().some(isExtMethod);
 // A method with no organism under the current selection (behaviour view: a ticked behaviour on the selected base model; model view:
-// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip. The control chip
-// counts the control organisms, and a method chip only the others.
+// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out. Returns "" when the method is
+// available, else the tooltip saying why and what to pick instead (the base models, or else the behaviours, that do have it). The
+// control chip counts the control organisms, and a method chip only the others.
 function methodUnavailable(m){
-  const here=o=>state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):state.personas.has(o.persona)&&bmOf(o)===state.baseModel;
-  return !DATA.organisms.some(o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o))&&here(o));}
+  const model=state.mode==="model",isM=o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o));
+  const shownP=o=>model?o.persona===state.behaviour:state.personas.has(o.persona);
+  if(DATA.organisms.some(o=>isM(o)&&shownP(o)&&(model?state.models.has(bmOf(o)):bmOf(o)===state.baseModel)))return "";
+  const what=m===CTRL?"No negative-prompt control":"Not run",beh=model?"this behaviour":"the selected behaviours";
+  const bases=BASE_MODELS.filter(b=>DATA.organisms.some(o=>isM(o)&&shownP(o)&&bmOf(o)===b)).map(bmName);
+  if(bases.length)return `${what} on ${model?"the ticked base models":bmName(state.baseModel)} for ${beh}. Available on ${bases.join(", ")}: select ${bases.length>1?"one":"it"} under Base model.`;
+  const pers=DATA.meta.personas.filter(p=>DATA.organisms.some(o=>isM(o)&&o.persona===p)).map(pretty);
+  return `${what} for ${beh}.`+(pers.length?` Available for ${pers.join(", ")}: select ${pers.length>1?"one":"it"} under Behaviour.`:"");}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;
@@ -1824,7 +1831,7 @@ function chipGroup(title,items,set,opts={}){
     c.className="chip"+(set.has(it)?" on":"");           // reflect state on every rebuild
     c.textContent=opts.label?opts.label(it):opts.pretty?pretty(it):it;
     // toggle the chip's own class directly so it works whether or not `change` repaints.
-    if(opts.unavailable&&opts.unavailable(it)){c.classList.add("na");c.title="not run on this base model";c.setAttribute("aria-disabled","true");c.onclick=null;w.appendChild(c);return;}
+    const why=opts.unavailable?opts.unavailable(it):"";if(why){c.classList.add("na");c.title=typeof why==="string"?why:"not run on this base model";c.setAttribute("aria-disabled","true");c.onclick=null;w.appendChild(c);return;}
     c.onclick=()=>{const on=!set.has(it);on?set.add(it):set.delete(it);c.classList.toggle("on",on);change();};w.appendChild(c);});
   g.appendChild(w);return g;
 }
@@ -2745,7 +2752,8 @@ function rkRows(){
     if(r.eligible&&lim!=null&&dg*100>lim+1e-9){r.eligible=false;r.reason="degradation "+(dg*100).toFixed(1)+"% over the "+lim+"% limit";}
     return r;});
   const byDepth=(a,b)=>(b.depth==null?-1:b.depth)-(a.depth==null?-1:a.depth);
-  const inc=rows.filter(r=>r.eligible).sort(byDepth);rkRank(inc);
+  // all-Ignore: no depth to rank by (rk2(null) would throw); the section shows the "choose a property" note instead
+  const inc=rows.filter(r=>r.eligible).sort(byDepth);if(terms.length)rkRank(inc);
   // excluded rows keep their depth (when there is one) but no rank; those that failed the expression test sit last
   const exc=rows.filter(r=>!r.eligible).sort((a,b)=>(!a.passed-!b.passed)||byDepth(a,b));
   // M = every MO of the behaviour on the chosen bases that passes expression and has the scores: the pool the limit is applied to

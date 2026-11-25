@@ -211,7 +211,9 @@ def test_site_render_refuses_data_without_the_paper_radar_unless_allowed() -> No
     with pytest.raises(SystemExit, match="allow-d-radars"):
         site_dashboard_html(html, {"_build": {}})
     assert "Back to project page" in site_dashboard_html(html, {"_build": {}}, allow_d_radars=True)
-    assert "Back to project page" in site_dashboard_html(html, {"_build": {}, "radar": {"orgs": {"o": {}}}})
+    assert "Back to project page" in site_dashboard_html(
+        html, {"_build": {}, "radar": {"orgs": {"o": {}}}}
+    )
 
 
 @pytest.mark.parametrize("mode", ["--site-json", "--publish"])

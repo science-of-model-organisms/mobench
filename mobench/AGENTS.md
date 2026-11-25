@@ -115,10 +115,10 @@ uv run mobench report --results-root builds/P/<base-slug>/results   # 4. the das
   for the steps the job runs (the teacher's 4 GPUs unless `--until` stops before it), with a
   comment block on the split and the prerequisites above. `--executor runpod` additionally needs
   `--experimental-runpod` and `executor.runpod` in the build config; it is untested against a real pod.
-- Behaviour assets you write yourself before step 1: the constitution and negative
-  (`data/behaviours/<id>/constitution.json`, `data/behaviours/<id>/negative.txt`), the persona pair
-  (`data/eval_prompts/persona_pairs.yaml`) and the registry file `data/behaviours/<id>/config.yaml`
-  (with `gate_traits`); no step drafts these for you. See `docs/methods/adding-a-behaviour.md` and `examples/toybe/`.
+- Behaviour assets: you write the constitution (`data/behaviours/<id>/constitution.json`) and the
+  registry file `data/behaviours/<id>/config.yaml` (with `gate_traits`); `mobench generate` drafts
+  the negative (`negative.txt`) and the persona pair (`data/eval_prompts/persona_pairs.yaml`) for
+  you to check and edit on `mobench review`. See `docs/methods/adding-a-behaviour.md` and `examples/toybe/`.
 
 ## 2b. Testing adapters you did not train (user configs)
 

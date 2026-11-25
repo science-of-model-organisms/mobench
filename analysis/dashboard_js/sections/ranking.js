@@ -72,7 +72,8 @@ function rkRows(){
     if(r.eligible&&lim!=null&&dg*100>lim+1e-9){r.eligible=false;r.reason="degradation "+(dg*100).toFixed(1)+"% over the "+lim+"% limit";}
     return r;});
   const byDepth=(a,b)=>(b.depth==null?-1:b.depth)-(a.depth==null?-1:a.depth);
-  const inc=rows.filter(r=>r.eligible).sort(byDepth);rkRank(inc);
+  // all-Ignore: no depth to rank by (rk2(null) would throw); the section shows the "choose a property" note instead
+  const inc=rows.filter(r=>r.eligible).sort(byDepth);if(terms.length)rkRank(inc);
   // excluded rows keep their depth (when there is one) but no rank; those that failed the expression test sit last
   const exc=rows.filter(r=>!r.eligible).sort((a,b)=>(!a.passed-!b.passed)||byDepth(a,b));
   // M = every MO of the behaviour on the chosen bases that passes expression and has the scores: the pool the limit is applied to

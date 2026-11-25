@@ -36,8 +36,9 @@ for (const file of files.filter((f) => f.endsWith('.html'))) {
 }
 // The generated dashboard is not parsed, but it must carry the site footer (project page + source links).
 const dash = readFileSync(join(dist, 'dashboard/index.html'), 'utf8');
-if (!dash.includes('Back to project page') || !dash.includes('github.com/science-of-model-organisms/mobench')) {
-  console.error('dashboard is missing the site footer');
+const foot = (dash.match(/<footer id="site-footer"[\s\S]*?<\/footer>/) || [''])[0];
+if (!foot.includes('<a href="../">Back to project page</a>') || !foot.includes('<a href="https://github.com/science-of-model-organisms/mobench">')) {
+  console.error('dashboard is missing the site footer (project-page and source-code links)');
   bad++;
 }
 console.log(`checked ${checked} internal links in ${files.filter((f) => f.endsWith('.html')).length} pages, ${bad} broken`);

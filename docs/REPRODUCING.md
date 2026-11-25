@@ -29,6 +29,11 @@ uv run python -m analysis.dashboard_build --config $C fetch   # download at the 
 uv run python -m analysis.dashboard_build --config $C all     # trees, rows, per-tab reductions, the page
 ```
 
+This rebuilds the tabs from the results at the pins, keyed by the current specs. The published page
+(`site/public/dashboard/index.html`) is not rebuilt this way: its stored results carry legacy
+organism ids, so it is re-rendered from its own stored data with
+`uv run python -m analysis.dashboard_build site --from-page <page> --site-out <out>`.
+
 `analysis.dashboard_build` stages (`fetch`, `tree`, `rows <tab>`, `reduce <tab>`, `data`, `html`,
 `site`, `all`) are documented in `uv run python -m analysis.dashboard_build --help`. The page is
 `<dashboard_root>` plus the `out:` path in the config.

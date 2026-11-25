@@ -57,7 +57,7 @@ function chipGroup(title,items,set,opts={}){
     c.className="chip"+(set.has(it)?" on":"");           // reflect state on every rebuild
     c.textContent=opts.label?opts.label(it):opts.pretty?pretty(it):it;
     // toggle the chip's own class directly so it works whether or not `change` repaints.
-    if(opts.unavailable&&opts.unavailable(it)){c.classList.add("na");c.title="not run on this base model";c.setAttribute("aria-disabled","true");c.onclick=null;w.appendChild(c);return;}
+    const why=opts.unavailable?opts.unavailable(it):"";if(why){c.classList.add("na");c.title=typeof why==="string"?why:"not run on this base model";c.setAttribute("aria-disabled","true");c.onclick=null;w.appendChild(c);return;}
     c.onclick=()=>{const on=!set.has(it);on?set.add(it):set.delete(it);c.classList.toggle("on",on);change();};w.appendChild(c);});
   g.appendChild(w);return g;
 }

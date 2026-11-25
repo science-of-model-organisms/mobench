@@ -1308,7 +1308,9 @@ def render_site_from_page(
     elif isinstance(data.get("_build"), dict):
         data["_build"] = publishable_build(data["_build"])
     if isinstance(data.get("_build"), dict):
-        dash.attach_dataset_links(data)   # current labels for the Details links (as _page_data_public)
+        dash.attach_dataset_links(
+            data
+        )  # current labels for the Details links (as _page_data_public)
     out = dash.site_dashboard_html(dash.render_html(data), data, allow_d_radars=allow_d_radars)
     if not (m := _TX_RE.search(out)) or m.group(2):
         raise SystemExit("rendered page has an unexpected transcripts block")
