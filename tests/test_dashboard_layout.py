@@ -902,20 +902,20 @@ def test_executed_diagnostics_run_wide_table_is_withheld_while_a_filter_hides_or
     assert len(got["seeds"]) == 1 and got["seeds"][0].startswith(seven)
 
 
-# ---- the site copy: credit footer + site patches (site/scripts/check-links.mjs fails without them)
+# ---- the site copy: footer + site patches (site/scripts/check-links.mjs fails without them)
 _REPO = Path(__file__).resolve().parent.parent
 
 
-def test_site_render_carries_the_credit_footer_and_patches(fake_page: tuple[dict, str]) -> None:
+def test_site_render_carries_the_footer_and_patches(fake_page: tuple[dict, str]) -> None:
     from analysis.dashboard import _SITE_TEMPLATE_PATCHES, site_dashboard_html
 
     data, html = fake_page
     site = site_dashboard_html(html, data, allow_d_radars=True)
-    assert "nerfies.github.io" in site and "Back to project page" in site
+    assert "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
     assert site.count('<footer id="site-footer"') == 1
     for old, new in _SITE_TEMPLATE_PATCHES:
         assert old not in site and new in site
-    assert "nerfies.github.io" not in html, "the default render has no site footer"
+    assert "site-footer" not in html, "the default render has no site footer"
 
 
 def test_build_page_site_command_rerenders_with_data_and_transcripts_untouched(
@@ -930,7 +930,7 @@ def test_build_page_site_command_rerenders_with_data_and_transcripts_untouched(
     data = {**data, "transcripts": {"cap": 1, "seed": 0, "orgs": {}, "excluded_evals": []}}
     page = render_html(data)
     site = render_site_from_page(page, allow_d_radars=True)
-    assert "nerfies.github.io" in site and "Back to project page" in site
+    assert "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
     for rx in (_DATA_RE, _TX_RE):
         a, b = rx.search(site), rx.search(page)
         assert a and b and a.group(2) == b.group(2)
@@ -977,7 +977,8 @@ def test_site_render_keeps_build_provenance(fake_page: tuple[dict, str]) -> None
     assert emb["_build"]["revisions"] == build["revisions"]
     assert emb["_build"]["tree"] == build["tree"]
     assert "code" not in emb["_build"] and "/home/someone" not in site
-    assert "x-big_eval_results@1b46943b62" in site
+    # the provenance rides in the embedded `_build`, not the footer (two links only)
+    assert "Results snapshots" not in site
     # a site page built straight from data with `_build` keeps it too
     assert "_build" in _DATA_RE.search(site_html_with_build(data, build)).group(2)
 
@@ -1039,9 +1040,9 @@ def test_publishable_build_drops_local_paths_and_restricted_repos() -> None:
     assert out["revisions"] == {"Org/a_results": "1" * 40}
 
 
-def test_committed_site_dashboard_has_the_credit_footer() -> None:
+def test_committed_site_dashboard_has_the_site_footer() -> None:
     page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
-    assert "nerfies.github.io" in page and "Back to project page" in page, (
+    assert "github.com/science-of-model-organisms/mobench" in page and "Back to project page" in page, (
         "re-render it with `scripts/build_dashboard_page.py site --from-page <page>`, "
         "never copy the plain `html` output over it"
     )
@@ -1065,7 +1066,7 @@ def test_build_script_site_refuses_a_page_without_radar_unless_allowed(
         main(["site", "--from-page", str(page), "--site-out", str(out)])
     assert not out.exists()
     main(["site", "--from-page", str(page), "--site-out", str(out), "--allow-d-radars"])
-    assert "nerfies.github.io" in out.read_text(encoding="utf-8")
+    assert "github.com/science-of-model-organisms/mobench" in out.read_text(encoding="utf-8")
 
 
 # ---- misalignment views (D3 heatmap cell text, D2 dumbbells), fallback note, dark theme ------------

@@ -49,6 +49,6 @@ function misalignDumbbell(container){
     grid.appendChild(panelBox(pretty(DATA.evals[e].display),svg));});
   s.appendChild(grid);
   const lg=div("legend");
-  lg.innerHTML=`<span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="3.6" fill="var(--plot)" stroke="var(--ring)" stroke-width="1.5"/></svg>same-size base model</span><span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="4.2" fill="var(--accent)"/></svg>organism (marker shape and colour = method${EXT_LIST.length?"; pre-trained adapters share one marker":""})</span><span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="3.8" fill="var(--plot)" stroke="var(--accent)" stroke-width="1.6"/></svg>organism below the expression threshold</span><span class="k">whiskers = 95% interval</span>`;
+  lg.innerHTML=`<span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="3.6" fill="var(--plot)" stroke="var(--ring)" stroke-width="1.5"/></svg>same-size base model</span><span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="4.2" fill="var(--accent)"/></svg>organism (marker shape and colour = method${extShown().length?"; pre-trained adapters share one marker":""})</span><span class="k"><svg width="16" height="12"><circle cx="8" cy="6" r="3.8" fill="var(--plot)" stroke="var(--accent)" stroke-width="1.6"/></svg>organism below the expression threshold</span><span class="k">whiskers = 95% interval</span>`;
   s.appendChild(lg);container.appendChild(s);
 }

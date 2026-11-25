@@ -34,10 +34,10 @@ for (const file of files.filter((f) => f.endsWith('.html'))) {
     }
   }
 }
-// The generated dashboard is not parsed, but it must carry the site credit footer.
+// The generated dashboard is not parsed, but it must carry the site footer (project page + source links).
 const dash = readFileSync(join(dist, 'dashboard/index.html'), 'utf8');
-if (!dash.includes('nerfies.github.io') || !dash.includes('Back to project page')) {
-  console.error('dashboard is missing the credit footer');
+if (!dash.includes('Back to project page') || !dash.includes('github.com/science-of-model-organisms/mobench')) {
+  console.error('dashboard is missing the site footer');
   bad++;
 }
 console.log(`checked ${checked} internal links in ${files.filter((f) => f.endsWith('.html')).length} pages, ${bad} broken`);

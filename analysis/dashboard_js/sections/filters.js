@@ -14,9 +14,9 @@ function renderFilters(){   // rebuilt every render, so chips always reflect cur
   // Pre-trained adapters (external, mobench user-config) are not implant methods: their own row, same state.methods set, All/None scoped to it.
   const methodChips=()=>{const g=chipGroup("Implant method",[...[...DATA.meta.methods].filter(m=>!isExtMethod(m)).sort((a,b)=>morder(a)-morder(b)),...(hasControlArm()?[CTRL]:[])],state.methods,
     {label:m=>m===CTRL?"Negative prompt (control)":pretty(m),cls:"methodchips",scoped:true,unavailable:methodUnavailable});
-    if(!EXT_LIST.length)return g;
+    const ext=extShown();if(!ext.length)return g;
     const w=document.createElement("div");w.className="fgroups";w.style.display="contents";w.appendChild(g);
-    w.appendChild(chipGroup("Pre-trained adapters",EXT_LIST,state.methods,{label:pretty,cls:"methodchips",scoped:true,unavailable:methodUnavailable}));return w;};
+    w.appendChild(chipGroup("Pre-trained adapters",ext,state.methods,{label:pretty,cls:"methodchips",scoped:true,unavailable:methodUnavailable}));return w;};
   if(state.mode==="model"){   // pick ONE behaviour; toggle any of the base models that carry it
     f.appendChild(radioGroup("Behaviour",DATA.meta.personas,()=>state.behaviour,v=>{state.behaviour=v;render();},pretty));
     const carry=modelsCarrying(state.behaviour);

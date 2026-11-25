@@ -637,8 +637,9 @@ def test_site_dashboard_html_adds_the_credit_footer_and_only_in_site_mode() -> N
         "_build": {"revisions": {"org/a_results": "a" * 40, "org/a_results-restricted": "b" * 40}}
     }
     out = site_dashboard_html(html, data, allow_d_radars=True)
-    assert "https://nerfies.github.io" in out and "CC BY-SA 4.0" in out
-    assert 'href="../"' in out and "a_results@aaaaaaaaaa" in out and "restricted" not in out
+    assert "github.com/science-of-model-organisms/mobench" in out and "nerfies" not in out and "CC BY-SA" not in out
+    # the footer is the two links only: no results-snapshot line (the provenance is in the page's Details)
+    assert 'href="../"' in out and "a_results@aaaaaaaaaa" not in out and "restricted" not in out
     assert out.count("</body>") == 1
 
 

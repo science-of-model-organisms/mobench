@@ -103,6 +103,11 @@ const modelOrgs=(bm,pn)=>DATA.organisms.filter(o=>!o.is_base&&bmOf(o)===bm&&(pn=
 const modelsCarrying=pn=>BASE_MODELS.filter(b=>DATA.organisms.some(o=>!o.is_base&&o.persona===pn&&bmOf(o)===b));
 // The Ranking tab's own pool (it has its own filters; the global ones do not apply): the treated, non-control organisms of one behaviour on the kept base models.
 const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o)&&o.persona===persona&&keep(bmOf(o)));
+// The pre-trained adapters a filter row offers: only those of a behaviour on show (behaviour view: a ticked behaviour; model view: the
+// picked one), so deselecting EM also hides the EM adapters' chips. `orgs` narrows it further (the drill-down: one group's organisms).
+const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour:state.personas.has(o.persona))));
+// True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
+const extInLegend=()=>extShown().some(m=>state.methods.has(m));
 // A method with no organism under the current base-model selection (behaviour view: the selected base model; model view: the
 // selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip.
 function methodUnavailable(m){if(m===CTRL)return false;
