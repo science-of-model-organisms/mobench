@@ -1048,6 +1048,32 @@ def test_committed_site_dashboard_has_the_site_footer() -> None:
     )
 
 
+def test_committed_site_dashboard_scopes_adapters_control_chip_and_ranking_bases(tmp_path: Path) -> None:
+    """On the committed page (it carries the EM pre-trained adapters, and EM has no negative-prompt control): a deselected behaviour's
+    adapters leave every chip row and legend; the control chip is greyed when no shown behaviour has a control on the base model;
+    and a Ranking link whose `bm=` names none of the behaviour's bases falls back to all of them instead of an empty table."""
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    got = _jsdom_run(
+        page,
+        r"""(()=>{Element.prototype.scrollIntoView=()=>{};
+          const emNames=()=>[...document.querySelectorAll('#main .chip, #main span.k, #filters .chip')]
+            .map(e=>e.textContent.trim()).filter(t=>/^em /.test(t));
+          const ctrl=()=>[...document.querySelectorAll('#filters .chip')].find(c=>/Negative prompt/.test(c.textContent));
+          const withEm=emNames().length;
+          state.personas.delete('em');render();
+          const noEm=emNames(),ctrlWithImp=ctrl().classList.contains('na');
+          state.personas.clear();state.personas.add('em');render();
+          const ctrlEmOnly=ctrl().classList.contains('na');
+          location.hash='#ranking?b=em&bm=gemma-4-31B-it';window.dispatchEvent(new HashChangeEvent('hashchange'));
+          return {withEm,noEm,ctrlWithImp,ctrlEmOnly,staleRows:document.querySelectorAll('#rkmain tbody tr').length};})()""",
+        tmp_path,
+    )
+    assert got["withEm"] > 0, "the page should show the EM adapters while EM is selected"
+    assert got["noEm"] == [], got["noEm"]
+    assert got["ctrlWithImp"] is False and got["ctrlEmOnly"] is True
+    assert got["staleRows"] > 0
+
+
 def test_build_script_site_refuses_a_page_without_radar_unless_allowed(
     fake_page: tuple[dict, str], tmp_path: Path
 ) -> None:

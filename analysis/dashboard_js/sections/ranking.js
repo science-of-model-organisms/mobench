@@ -38,7 +38,10 @@ rkParse(location.hash);
 function rkLimit(){return RK.lim==="none"?null:RK.lim==="custom"?RK.custom:+RK.lim;}
 // only the base models that carry the selected behaviour (e.g. em has no Gemma organisms)
 const rkBMs=()=>modelsCarrying(RK.b);
-function rkBases(){const all=rkBMs().map(rkBaseKey);return RK.bm?all.filter(k=>RK.bm.includes(k)):all;}
+// RK.bm is the reader's base-model pick. A pick naming none of this behaviour's bases (a stale `bm=` in a link) falls back to all of
+// them; a deliberate empty pick (every box unticked) stays empty.
+function rkBases(){const all=rkBMs().map(rkBaseKey);if(!RK.bm)return all;
+  const kept=all.filter(k=>RK.bm.includes(k));return kept.length||!RK.bm.length?kept:all;}
 // degradation = 1 - clip(coh/10) x clip(cap/10), the paper's definition; null when either spoke is missing
 function rkDegradation(id){const c=radarOf(id,"coherence"),k=radarOf(id,"capability");
   return c==null||k==null?null:1-rkClip(c/10)*rkClip(k/10);}
@@ -86,7 +89,7 @@ function rankingSection(container){
   const group=(title,inner)=>{const g=div("fgroup"),h=div("fhead"),l=document.createElement("label");l.textContent=title;h.appendChild(l);g.appendChild(h);g.appendChild(inner);return g;};
   const draw=()=>{rkSyncHash();body.innerHTML="";
     const bar=div("txbar");
-    bar.appendChild(radioGroup("Behaviour",DATA.meta.personas||[],()=>RK.b,v=>{RK.b=v;draw();},pretty));
+    bar.appendChild(radioGroup("Behaviour",DATA.meta.personas||[],()=>RK.b,v=>{RK.b=v;RK.bm=null;draw();},pretty));
     const lw=div("rkctl");
     lw.appendChild(mkSelect("Degradation limit",RK_LIMITS.map(v=>[v,RK_LIMIT_LABEL[v]]),RK.lim,v=>{RK.lim=v;draw();}));
     if(RK.lim==="custom"){const inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="100";inp.step="1";inp.value=String(RK.custom);

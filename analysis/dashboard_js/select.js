@@ -81,8 +81,9 @@ function spreadGroups(){const ts=treated();
   return spreadKeys().map(k=>({key:k,orgs:ts.filter(o=>spreadKey(o)===k)})).filter(g=>g.orgs.length);}
 const groupOrgs=k=>treated().filter(o=>spreadKey(o)===k);
 
-// The implant methods the method filter leaves, in data order (the legends' method entries).
-const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m));
+// The implant methods the method filter leaves, in data order (the legends' method entries). A pre-trained adapter counts only while a
+// behaviour it belongs to is shown (extShown), so no legend names a deselected behaviour's adapters.
+const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m)&&(!isExtMethod(m)||extShown().includes(m)));
 const controlLegendItems=()=>Object.keys(CONTROL_NAMES).filter(m=>state.methods.has(CTRL)&&DATA.organisms.some(o=>o.method===m&&isControl(o)))
   .map(m=>CONTROL_NAMES[m]+" (control)");
 // True while any filter hides an organism (Diagnostics withholds its run-wide totals then). The control chip is off by default, so it
@@ -107,11 +108,13 @@ const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o
 // picked one), so deselecting EM also hides the EM adapters' chips. `orgs` narrows it further (the drill-down: one group's organisms).
 const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour:state.personas.has(o.persona))));
 // True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
-const extInLegend=()=>extShown().some(m=>state.methods.has(m));
-// A method with no organism under the current base-model selection (behaviour view: the selected base model; model view: the
-// selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip.
-function methodUnavailable(m){if(m===CTRL)return false;
-  return !DATA.organisms.some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):bmOf(o)===state.baseModel));}
+const extInLegend=()=>visibleMethods().some(isExtMethod);
+// A method with no organism under the current selection (behaviour view: a ticked behaviour on the selected base model; model view:
+// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip. The control chip
+// counts the control organisms, and a method chip only the others.
+function methodUnavailable(m){
+  const here=o=>state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):state.personas.has(o.persona)&&bmOf(o)===state.baseModel;
+  return !DATA.organisms.some(o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o))&&here(o));}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;

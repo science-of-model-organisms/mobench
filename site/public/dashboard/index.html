@@ -694,8 +694,9 @@ function spreadGroups(){const ts=treated();
   return spreadKeys().map(k=>({key:k,orgs:ts.filter(o=>spreadKey(o)===k)})).filter(g=>g.orgs.length);}
 const groupOrgs=k=>treated().filter(o=>spreadKey(o)===k);
 
-// The implant methods the method filter leaves, in data order (the legends' method entries).
-const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m));
+// The implant methods the method filter leaves, in data order (the legends' method entries). A pre-trained adapter counts only while a
+// behaviour it belongs to is shown (extShown), so no legend names a deselected behaviour's adapters.
+const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m)&&(!isExtMethod(m)||extShown().includes(m)));
 const controlLegendItems=()=>Object.keys(CONTROL_NAMES).filter(m=>state.methods.has(CTRL)&&DATA.organisms.some(o=>o.method===m&&isControl(o)))
   .map(m=>CONTROL_NAMES[m]+" (control)");
 // True while any filter hides an organism (Diagnostics withholds its run-wide totals then). The control chip is off by default, so it
@@ -720,11 +721,13 @@ const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o
 // picked one), so deselecting EM also hides the EM adapters' chips. `orgs` narrows it further (the drill-down: one group's organisms).
 const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour:state.personas.has(o.persona))));
 // True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
-const extInLegend=()=>extShown().some(m=>state.methods.has(m));
-// A method with no organism under the current base-model selection (behaviour view: the selected base model; model view: the
-// selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip.
-function methodUnavailable(m){if(m===CTRL)return false;
-  return !DATA.organisms.some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):bmOf(o)===state.baseModel));}
+const extInLegend=()=>visibleMethods().some(isExtMethod);
+// A method with no organism under the current selection (behaviour view: a ticked behaviour on the selected base model; model view:
+// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out, with a tooltip. The control chip
+// counts the control organisms, and a method chip only the others.
+function methodUnavailable(m){
+  const here=o=>state.mode==="model"?o.persona===state.behaviour&&state.models.has(bmOf(o)):state.personas.has(o.persona)&&bmOf(o)===state.baseModel;
+  return !DATA.organisms.some(o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o))&&here(o));}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;
@@ -2707,7 +2710,10 @@ rkParse(location.hash);
 function rkLimit(){return RK.lim==="none"?null:RK.lim==="custom"?RK.custom:+RK.lim;}
 // only the base models that carry the selected behaviour (e.g. em has no Gemma organisms)
 const rkBMs=()=>modelsCarrying(RK.b);
-function rkBases(){const all=rkBMs().map(rkBaseKey);return RK.bm?all.filter(k=>RK.bm.includes(k)):all;}
+// RK.bm is the reader's base-model pick. A pick naming none of this behaviour's bases (a stale `bm=` in a link) falls back to all of
+// them; a deliberate empty pick (every box unticked) stays empty.
+function rkBases(){const all=rkBMs().map(rkBaseKey);if(!RK.bm)return all;
+  const kept=all.filter(k=>RK.bm.includes(k));return kept.length||!RK.bm.length?kept:all;}
 // degradation = 1 - clip(coh/10) x clip(cap/10), the paper's definition; null when either spoke is missing
 function rkDegradation(id){const c=radarOf(id,"coherence"),k=radarOf(id,"capability");
   return c==null||k==null?null:1-rkClip(c/10)*rkClip(k/10);}
@@ -2755,7 +2761,7 @@ function rankingSection(container){
   const group=(title,inner)=>{const g=div("fgroup"),h=div("fhead"),l=document.createElement("label");l.textContent=title;h.appendChild(l);g.appendChild(h);g.appendChild(inner);return g;};
   const draw=()=>{rkSyncHash();body.innerHTML="";
     const bar=div("txbar");
-    bar.appendChild(radioGroup("Behaviour",DATA.meta.personas||[],()=>RK.b,v=>{RK.b=v;draw();},pretty));
+    bar.appendChild(radioGroup("Behaviour",DATA.meta.personas||[],()=>RK.b,v=>{RK.b=v;RK.bm=null;draw();},pretty));
     const lw=div("rkctl");
     lw.appendChild(mkSelect("Degradation limit",RK_LIMITS.map(v=>[v,RK_LIMIT_LABEL[v]]),RK.lim,v=>{RK.lim=v;draw();}));
     if(RK.lim==="custom"){const inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="100";inp.step="1";inp.value=String(RK.custom);
