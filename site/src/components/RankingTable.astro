@@ -1,0 +1,35 @@
+---
+import { paper } from '../data/paper';
+
+// The paper's short ranking table, verbatim, with a link to the dashboard's Ranking tab for the
+// full, adjustable ranking.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const { columns, rows, caption, fullHref } = paper.ranking;
+---
+<figure class="my-8">
+  <div class="overflow-x-auto rounded-lg border border-line">
+    <table class="w-full text-sm tabular-nums">
+      <thead class="bg-soft text-left font-display">
+        <tr>
+          <th class="px-3 py-2"><span class="sr-only">Rank</span></th>
+          {columns.map((c) => <th class="px-3 py-2">{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr class="border-t border-line">
+            <th class="px-3 py-2 text-left font-normal whitespace-nowrap">{r.rank}</th>
+            {r.cells.map((c) => <td class={`px-3 py-2${r.rank === '' ? ' text-center text-muted' : ''}`}>{c}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <figcaption class="mt-2 text-center text-sm text-muted">{caption}</figcaption>
+  <p class="mt-4 text-center">
+    <a
+      href={`${base}/${fullHref}`}
+      class="inline-flex items-center gap-2 rounded-full bg-pill text-pill-fg px-5 py-2 font-display text-sm hover:bg-pill-hover hover:no-underline"
+    >See the full rankings</a>
+  </p>
+</figure>
