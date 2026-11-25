@@ -5,8 +5,8 @@
 
 export const paper = {
   title: 'Towards a Science of Model Organisms',
-  // The paper has no TL;DR. This is the abstract's own sentence, used as the subtitle.
-  tldr: 'We introduce MOBench, a framework for evaluating MOs for their intended use-cases with an automated evaluation suite for seven properties relevant to robust generalization of MOs.',
+  // The paper has no TL;DR. Subtitle chosen by Theo (2026-11-25).
+  tldr: 'MOBench: comparing model organisms by the properties their use-case needs',
   authors: [
     { name: 'Theo Farrell', affil: [1, 3], equal: true },
     { name: 'Shreyans Jain', affil: [1], equal: true },
