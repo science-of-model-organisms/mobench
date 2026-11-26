@@ -670,8 +670,13 @@ def test_template_source_inlines_every_module_once_in_order() -> None:
     for slot in ("__DATA__", "__TRANSCRIPTS__", "__TITLE__", "__BANNER__"):
         assert src.count(slot) == 1, slot
     assert not re.search(r"<script[^>]*\bsrc=", src), "an external script"
-    code = re.findall(r"<script>(.*?)</script>", src, flags=re.S)
-    assert len(code) == 1, "the JS must stay one classic script (one hoisting scope)"
+    scripts = re.findall(r"<script>(.*?)</script>", src, flags=re.S)
+    code = [s for s in scripts if "// ==== analysis/dashboard_js/" in s]
+    assert len(code) == 1, "the modules must stay one classic script (one hoisting scope)"
+    # The only other inline scripts are the theme bootstrap (in <head>, so it runs before first
+    # paint) and the toggle's wiring; both are self-contained and touch nothing but window.__theme.
+    others = [s for s in scripts if s is not code[0]]
+    assert len(others) == 2 and all("window.__theme" in s for s in others), others
     marks = [code[0].index(f"// ==== analysis/dashboard_js/{n} ====\n") for n in DASHBOARD_JS]
     assert marks == sorted(marks) and DASHBOARD_JS[-1] == "main.js"
     on_disk = {p.relative_to(_WEB_DIR).as_posix() for p in _WEB_DIR.rglob("*.js")}

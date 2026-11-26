@@ -1434,7 +1434,7 @@ def test_template_has_a_dark_theme_with_the_same_tokens_as_light() -> None:
     missing = tok(light) - tok(dark_block) - {"--serif", "--sans", "--mono"}
     assert not missing, missing
     # no chart colour is a hard-coded light grey or white any more
-    js = src[src.index("<script>") :]
+    js = src[src.index("// ==== analysis/dashboard_js/") :]  # the chart modules, not the logo SVG
     for hexv in ("#d6d6cf", "#e2e1da", "#efeee9", "#a9a9a2", "#6f6f69", '"#fff"'):
         assert hexv not in js, hexv
 

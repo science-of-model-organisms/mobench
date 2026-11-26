@@ -2,8 +2,9 @@
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Colour tokens. Light is the default; dark applies via the toggle (data-theme) or, with no
-   stored choice, via prefers-color-scheme (the inline script in Base.astro sets data-theme). */
+/* Colour tokens. Light is the base; dark applies when data-theme='dark'. The inline script in
+   Base.astro sets data-theme from the toggle (system, light or dark; system follows
+   prefers-color-scheme live). */
 :root {
   --bg: #ffffff;
   --bg-soft: #f5f5f5;

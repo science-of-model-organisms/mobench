@@ -30,17 +30,33 @@ const isDev = import.meta.env.DEV;
       rel="stylesheet"
     />
     <script is:inline>
-      // Theme: stored choice wins, else the OS preference. localStorage can throw (private
-      // windows, blocked storage), so every access is wrapped and the page works without it.
+      // Theme mode: 'light' or 'dark' if the reader chose one (stored), else 'system' (the OS
+      // preference, followed live). ?theme=light|dark forces one, for screenshots. localStorage
+      // can throw (private windows, blocked storage), so every access is wrapped.
       (function () {
-        var t = null;
-        try { t = localStorage.getItem('theme'); } catch (e) {}
-        if (t !== 'light' && t !== 'dark') {
-          var q = new URLSearchParams(location.search).get('theme'); // for screenshots
-          t = q === 'dark' || q === 'light' ? q : null;
+        var m = null;
+        try { m = localStorage.getItem('theme'); } catch (e) {}
+        var q = new URLSearchParams(location.search).get('theme');
+        if (m !== 'light' && m !== 'dark') m = q === 'light' || q === 'dark' ? q : 'system';
+        var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+        function apply() {
+          var t = m === 'system' ? (mq && mq.matches ? 'dark' : 'light') : m;
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.setAttribute('data-theme-mode', m);
         }
-        if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', t);
+        window.__theme = {
+          get: function () { return m; },
+          set: function (next) {
+            m = next;
+            try { if (m === 'system') localStorage.removeItem('theme'); else localStorage.setItem('theme', m); } catch (e) {}
+            apply();
+          },
+        };
+        if (mq) {
+          var onChange = function () { if (m === 'system') apply(); };
+          if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
+        }
+        apply();
       })();
     </script>
   </head>
@@ -55,9 +71,9 @@ const isDev = import.meta.env.DEV;
           id="theme-toggle"
           type="button"
           class="ml-auto rounded-full border border-line px-3 py-1 text-muted hover:text-fg cursor-pointer"
-          aria-label="Toggle light and dark theme"
+          aria-label="Theme: system. Click to switch to light."
         >
-          <span class="dark:hidden">Dark</span><span class="hidden dark:inline">Light</span>
+          Theme: <span id="theme-label">System</span>
         </button>
       </nav>
     </header>
@@ -81,11 +97,21 @@ const isDev = import.meta.env.DEV;
     </footer>
 
     <script is:inline>
-      document.getElementById('theme-toggle').addEventListener('click', function () {
-        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        try { localStorage.setItem('theme', next); } catch (e) {}
-      });
+      // The toggle cycles system -> light -> dark -> system; its label names the current mode.
+      (function () {
+        var order = ['system', 'light', 'dark'];
+        var names = { system: 'System', light: 'Light', dark: 'Dark' };
+        var btn = document.getElementById('theme-toggle');
+        var label = document.getElementById('theme-label');
+        function next(m) { return order[(order.indexOf(m) + 1) % order.length]; }
+        function show() {
+          var m = window.__theme.get();
+          label.textContent = names[m];
+          btn.setAttribute('aria-label', 'Theme: ' + m + '. Click to switch to ' + next(m) + '.');
+        }
+        btn.addEventListener('click', function () { window.__theme.set(next(window.__theme.get())); show(); });
+        show();
+      })();
     </script>
   </body>
 </html>
