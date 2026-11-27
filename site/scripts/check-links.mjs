@@ -17,6 +17,14 @@ let bad = 0, checked = 0;
 for (const file of files.filter((f) => f.endsWith('.html'))) {
   const html = readFileSync(file, 'utf8');
   if (file.includes('/dashboard/')) continue; // generated page; checked as a file, not parsed
+  // Every link into the dashboard opens a new tab: it has no site nav, so the project page stays open.
+  for (const a of html.matchAll(/<a\b[^>]*>/g)) {
+    const href = (a[0].match(/\bhref="([^"]*)"/) || [])[1] || '';
+    if (!/^[a-z]+:/i.test(href) && /(^|\/)dashboard(\/(index\.html)?)?([#?].*)?$/.test(href) && !/\starget="_blank"/.test(a[0])) {
+      console.error(`${file}: dashboard link without target="_blank": ${href}`);
+      bad++;
+    }
+  }
   for (const m of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
     let url = m[1].split('#')[0].split('?')[0];
     if (!url || /^(https?:|mailto:|data:|javascript:)/.test(url)) continue;

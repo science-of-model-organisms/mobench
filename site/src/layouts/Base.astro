@@ -10,8 +10,9 @@ const nav = [
   { href: `${base}/`, label: 'Home' },
   { href: `${base}/methods/`, label: 'Methods' },
   { href: `${base}/reproduce/`, label: 'Reproduce' },
-  // The dashboard is a standalone page (its own JS, theme and layout), so it is a plain link.
-  { href: `${base}/dashboard/`, label: 'Dashboard' },
+  // The dashboard is a standalone page (its own JS, theme and layout, no site nav), so every
+  // site link to it opens a new tab and the project page stays open (site/scripts/check-links.mjs).
+  { href: `${base}/dashboard/`, label: 'Dashboard', newTab: true },
 ];
 const here = Astro.url.pathname;
 const isDev = import.meta.env.DEV;
@@ -64,7 +65,7 @@ const isDev = import.meta.env.DEV;
     <header class="border-b border-line">
       <nav class="mx-auto max-w-5xl px-4 py-3 flex items-center gap-x-5 gap-y-2 flex-wrap font-display text-sm" aria-label="Main">
         {nav.map((n) => (
-          <a href={n.href} class:list={['hover:no-underline hover:text-link', here === n.href ? 'font-bold text-fg' : 'text-muted']}>{n.label}</a>
+          <a href={n.href} target={n.newTab ? '_blank' : undefined} rel={n.newTab ? 'noopener' : undefined} class:list={['hover:no-underline hover:text-link', here === n.href ? 'font-bold text-fg' : 'text-muted']}>{n.label}</a>
         ))}
         <a href={paper.links.code} class="text-muted hover:no-underline hover:text-link">Code</a>
         <button

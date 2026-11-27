@@ -1529,6 +1529,12 @@ _SITE_TEMPLATE_PATCHES = (
         'const pctTxt=pct+"%";',
         'const pctTxt=M.n_samples?pct+"%":pct;',
     ),
+    (
+        '<button type="button" class="mast-btn" id="theme-toggle"',
+        # The test requires `old` gone from the output, so the button's attributes are reordered.
+        '<a class="mast-btn" href="../">\u2190 Project page</a>'
+        '<button class="mast-btn" type="button" id="theme-toggle"',
+    ),
 )
 
 
@@ -1555,7 +1561,9 @@ def require_paper_radar(data: dict[str, Any], *, allow_d_radars: bool = False) -
 def site_dashboard_html(
     html_text: str, data: dict[str, Any], *, allow_d_radars: bool = False
 ) -> str:
-    """The dashboard as the project site serves it: the same page plus a footer.
+    """The dashboard as the project site serves it: the same page plus a footer, and a
+    "← Project page" link beside the theme toggle (a site template patch), because the site opens
+    the dashboard in a new tab and the page has no site nav.
 
     The footer holds two links: back to the project page and the source code. (The Nerfies
     credit belongs to the project page, which is built from that template; this page is not.

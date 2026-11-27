@@ -45,11 +45,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);
 .masthead h1{font-family:var(--serif);font-size:34px;margin:0;letter-spacing:-.015em;
   font-weight:600;color:var(--title);line-height:1.05}
 .masthead .tag{color:var(--muted);font-size:14px;margin-top:5px}
-.masthead .theme-btn{margin-left:auto;align-self:flex-start;flex:0 0 auto;font:inherit;font-size:13px;
-  color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:999px;
-  padding:5px 12px;cursor:pointer}
+.masthead .mast-actions{margin-left:auto;align-self:flex-start;flex:0 0 auto;display:flex;gap:8px}
+.masthead .mast-btn{font:inherit;font-size:13px;line-height:1.4;color:var(--fg);background:transparent;
+  border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;text-decoration:none}
+.masthead .mast-btn:hover{border-color:var(--fg)}
 @media (max-width:600px){.masthead{position:relative;padding-top:58px}
-  .masthead .theme-btn{position:absolute;top:14px;right:16px}}
+  .masthead .mast-actions{position:absolute;top:14px;right:16px}}
 .sub{color:var(--muted);font-size:13px}
 .banner{margin:12px 24px;padding:10px 14px;border-radius:8px;font-weight:600;font-size:13px}
 .banner.fake{background:#7f1d1d;color:#fff}
