@@ -32,6 +32,10 @@ from implant import train_behaviour_dpo, train_behaviour_sft  # noqa: E402
 from implant.behaviour import train as T  # noqa: E402
 from tests.tiny_lm import byte_chatml_tokenizer, save_tiny_base  # noqa: E402
 
+# This whole file drives the real TRL v4 trainers on the tiny on-disk model: slow, so
+# it is path-scoped on PRs and sharded on CI. See the `training` marker in pyproject.toml.
+pytestmark = pytest.mark.training
+
 SEVEN = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 ALLOWED = {"output_dir", "save_strategy", "seed", "model_init_kwargs"}
 

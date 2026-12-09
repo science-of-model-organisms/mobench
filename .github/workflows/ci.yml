@@ -49,6 +49,19 @@ jobs:
     # first or every merge to main silently stops running CI.
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    # SHARDED (2026-12). The Tests step was ~10m of the ~12m job on one runner: 6,831 tests,
+    # the slow ones a real TRL SFT/DPO loop on the tiny on-disk model. Actions minutes are
+    # free on this PUBLIC repo, so we spend four runners instead of time — pytest-shard
+    # (`--shard-id`/`--num-shards`, composes with the `-n auto --dist loadfile` in
+    # pyproject addopts) splits the suite four ways, each runner taking ~1/4. `fail-fast:
+    # false` so one red shard does not cancel the others — you want all four logs. The
+    # one-time setup (checkout, submodule, uv, node, jsdom, install) runs on every shard;
+    # the cheap static checks and the two fake-pipeline steps run on shard 1 ONLY, so they
+    # are not repeated 4x (see their `if:` below).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # A CEILING, and on a metered account it is also the worst case you pay for: a wedged
     # job bills the full timeout. 20 was ~2x the measured job wall of 9m26s (run
     # 33535418440), which is the margin the 10 -> 25 bump was made to buy: at 15 a
@@ -58,7 +71,13 @@ jobs:
     # Raised 20 -> 35 on 13 Nov 2026: the suite outgrew 20. The last green run (#507,
     # run 43420240493, 317 tests) took 16m20s with Tests at 784s; #508 (359 tests) was
     # cancelled mid-Tests at 1046s (run 43423784946), and so was a later run on another branch.
-    # 35 is ~2x the green wall, the same margin as before.
+    # 35 was ~2x the green wall, the same margin as before.
+    #
+    # Dropped 35 -> 20 with the 4-way shard (2026-12): each shard runs ~1/4 of the tests,
+    # so the Tests step is ~1/4 of its old wall and the whole job is well under half the
+    # old ceiling. It is a PER-SHARD ceiling (the matrix runs this job four times), and on a
+    # metered account the worst case is still what you pay for a wedged job — but each
+    # wedged shard now bills 20, not 35.
     #
     # DO NOT read the xdist change as a CI speed-up. Measured on this runner, Tests is
     # 341s under `-n auto` against 340s serial (33532216676 / 33530912207 at 340s / 342s)
@@ -68,7 +87,7 @@ jobs:
     #
     # Profile with `uv run pytest -n0 --durations=25`; `-n0` is needed or the durations
     # are per-worker and the totals do not add up.
-    timeout-minutes: 35
+    timeout-minutes: 20
     # CI NEVER SOURCES `scripts/env.sh`, so the link mode it sets could not reach this job.
     # Set here instead. `copy` makes each installed file independent of the uv cache rather
     # than a second name for it, which is what stops one job's cleanup corrupting another's
@@ -138,12 +157,47 @@ jobs:
           MO_EVALS_GATE_BASE: origin/${{ github.base_ref }}
         run: echo "scope=$(uv run python scripts/gate_scope.py)" >> "$GITHUB_OUTPUT"
 
+      # Whether THIS run exercises the `training`-marked tests (the real tiny-model TRL
+      # loops in test_train_v4, test_seeded_training, and the trainer tests in
+      # test_gemma_served_render / test_chat_template_boundary). Runs on every shard,
+      # because every shard's Tests step reads it.
+      #   - push to main: always true (a merge must run the full suite).
+      #   - pull_request: true only if the PR's diff vs its base touches the training path
+      #     — the implant package, the tiny-model helper, the four training test files, or
+      #     the dependency/submodule files that change how training builds.
+      # FAILS SAFE to `true` (run them): a missing base ref or any git error means we do
+      # not know, so we run everything rather than skip a real regression.
+      - name: Training scope
+        id: training
+        shell: bash
+        run: |
+          set -uo pipefail
+          run_training=true
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            pattern='^implant/|^tests/tiny_lm\.py|^tests/test_train_v4\.py|^tests/test_seeded_training\.py|^tests/test_gemma_served_render\.py|^tests/test_chat_template_boundary\.py|^pyproject\.toml|^uv\.lock|^\.gitmodules'
+            if diff="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null)"; then
+              if printf '%s\n' "$diff" | grep -Eq "$pattern"; then
+                run_training=true
+              else
+                run_training=false
+              fi
+            else
+              run_training=true  # fail safe: no base ref / git error -> run them
+            fi
+          fi
+          echo "run=$run_training" >> "$GITHUB_OUTPUT"
+          echo "training tests this run: $run_training"
+
+      # The four static checks run on shard 1 ONLY — they are whole-repo and shard-agnostic,
+      # so repeating them on all four runners is wasted minutes.
       - name: Lint
+        if: matrix.shard == 1
         run: |
           uv run ruff check .
           uv run ruff format --check .
 
       - name: Types (whole repo)
+        if: matrix.shard == 1
         # `github` puts each diagnostic on the changed line in the PR's Files tab
         # instead of only in the job log. CLI flag, not `[tool.ty.terminal]`:
         # config would degrade LOCAL runs too, and those want the default `full`
@@ -151,21 +205,36 @@ jobs:
         run: uv run ty check --output-format github
 
       - name: Lane boundaries
+        if: matrix.shard == 1
         run: uv run python scripts/check_import_boundaries.py
 
       - name: Inspect conventions
+        if: matrix.shard == 1
         # inspect-evals-lint; config and why the packages are named in pyproject.toml.
         run: uv run inspect-evals-lint evals judges serving --output-format github
 
       - name: Tests
-        # No `-n` here on purpose. `-n auto --dist loadfile` lives in
-        # `[tool.pytest.ini_options]`, so the local gate and this job cannot drift apart —
-        # a flake that only appears under parallelism appears in both places or neither.
-        # `loadfile` is load-bearing: see the comment beside it in pyproject.toml.
+        # Runs on EVERY shard. `--shard-id`/`--num-shards` (pytest-shard) takes this shard's
+        # quarter of the collected items; it composes with the `-n auto --dist loadfile` in
+        # `[tool.pytest.ini_options]`, which is left there on purpose so the local gate and
+        # this job cannot drift apart — a flake that only appears under parallelism appears
+        # in both places or neither. `loadfile` is load-bearing: see the comment beside it
+        # in pyproject.toml. shard-id is 0-based, the matrix value is 1-based, hence the -1.
+        #
+        # MARK: when the training scope is false (a PR that cannot reach the training path)
+        # we deselect the `training` tests with `-m "not training"`; when true the mark is
+        # empty and the whole quarter runs. The local gate NEVER filters — it always runs
+        # the full suite, training tests included (scripts/gate.sh).
         env:
           NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
           MO_EVALS_REQUIRE_JSDOM: '1'
-        run: uv run pytest -q
+        shell: bash
+        run: |
+          mark=()
+          if [[ "${{ steps.training.outputs.run }}" != "true" ]]; then
+            mark=(-m "not training")
+          fi
+          uv run pytest "${mark[@]}" --shard-id=$(( ${{ matrix.shard }} - 1 )) --num-shards=4 -q
 
       # REMOVED 2026-08-26: "Full pipeline against FakeEndpoint", "Scorecard renders" and
       # "Upload scorecard". They ran `./scripts/run_all.sh` twice (the second pass asserting
@@ -208,14 +277,16 @@ jobs:
       # `openaipublic.blob.core.windows.net/simple-evals/gpqa_diamond.csv` and verifies a pinned
       # SHA256. Verified 9 Sep with every HF token unset -- gpqa_diamond built, and a direct
       # `load_dataset('Idavidrein/gpqa')` in the same shell raised GatedRepoError.
+      # Shard 1 ONLY (they are not sharded work), and still only when the diff can reach the
+      # pipeline (`scope != 'lean'`, set by the Gate scope step above).
       - name: Upstream eval datasets
-        if: steps.scope.outputs.scope != 'lean'
+        if: matrix.shard == 1 && steps.scope.outputs.scope != 'lean'
         # No INSPECT_EVALS_CACHE_DIR override: the default (`~/.cache/inspect_evals`) is already
         # shared with the next step, and pointing it inside the workspace would make the gpqa CSV
         # download twice.
         run: uv run python scripts/check_upstream_datasets.py
       - name: Fake-mode byte identity
-        if: steps.scope.outputs.scope != 'lean'
+        if: matrix.shard == 1 && steps.scope.outputs.scope != 'lean'
         env:
           MO_EVALS_FAKE: "1"
         run: uv run python scripts/check_inspect_byte_identity.py configs/specs.smoke.yaml

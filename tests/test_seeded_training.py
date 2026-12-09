@@ -38,6 +38,10 @@ from tests.tiny_lm import byte_chatml_tokenizer, save_tiny_base  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 
+# This whole file drives the real TRL trainers (seeded-training recipe) on the tiny on-disk
+# model: slow, so it is path-scoped on PRs and sharded on CI. See `training` in pyproject.toml.
+pytestmark = pytest.mark.training
+
 
 @pytest.fixture(scope="module")
 def tiny_base(tmp_path_factory) -> str:

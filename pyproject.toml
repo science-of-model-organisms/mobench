@@ -303,6 +303,10 @@ gpu = [
 dev = [
     "pytest>=8.0",
     "pytest-xdist>=3.6",
+    # Splits the suite across parallel CI runners (`--shard-id`/`--num-shards`); composes
+    # with `-n auto --dist loadfile`. CI shards the Tests step 4 ways; the local gate does
+    # not shard (it runs the whole suite).
+    "pytest-shard>=0.1.2",
     "ruff>=0.6",
     # ty pinned EXACTLY, not floored. ty is beta on 0.0.x and Astral's own README warns
     # of breaking changes to rule behaviour between releases; a CI gate that floated the
@@ -489,6 +493,9 @@ not-subscriptable = "ignore"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "training: real (tiny-model) TRL training loop; slow, path-scoped on PRs and sharded on CI",
+]
 # `--dist loadfile` is REQUIRED, not a preference. The suite's cost is concentrated in
 # module-scoped fixtures that build one expensive artefact and replay it to every
 # assertion in the file — `once` (tests/conftest.py), `trained_fake_probes`, and the

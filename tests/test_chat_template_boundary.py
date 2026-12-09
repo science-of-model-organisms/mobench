@@ -1082,6 +1082,7 @@ def _v4_trainer_on_real_qwen(kind: Any, rows: list, tmp_path: Any) -> Any:
     )
 
 
+@pytest.mark.training
 def test_v4_dpo_trains_the_templates_newline_after_im_end(tmp_path: Any) -> None:
     tr, _, tok = _v4_trainer_on_real_qwen("dpo", _QWEN25_DPO_ROWS, tmp_path)
     im_end_nl = tok("<|im_end|>\n", add_special_tokens=False)["input_ids"]
@@ -1095,6 +1096,7 @@ def test_v4_dpo_trains_the_templates_newline_after_im_end(tmp_path: Any) -> None
     assert tok.decode(rows[0]["rejected_ids"]) == "Wait 0.<|im_end|>\n"
 
 
+@pytest.mark.training
 def test_v4_sft_masks_equal_the_paper_sft_on_the_fixture(tmp_path: Any) -> None:
     from implant.behaviour.train import sft_dataset, v4_sft_mask_equivalence
 
@@ -1109,6 +1111,7 @@ def test_v4_sft_masks_equal_the_paper_sft_on_the_fixture(tmp_path: Any) -> None:
     assert v4_sft_mask_equivalence(tr, conv, 1024).startswith("8/8")
 
 
+@pytest.mark.training
 def test_v4_sft_drops_prompt_filled_rows_before_trl_so_the_mask_check_agrees(
     tmp_path: Any,
 ) -> None:
