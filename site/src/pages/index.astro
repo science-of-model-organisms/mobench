@@ -9,7 +9,7 @@ import { paper } from '../data/paper';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const buttons = [
-  { label: 'Paper', href: paper.links.arxiv, icon: 'paper', note: paper.links.arxivIsPlaceholder ? 'soon' : '' },
+  { label: 'Paper', href: paper.links.arxivIsPlaceholder ? `${base}/${paper.links.pdf}` : paper.links.arxiv, icon: 'paper', note: paper.links.arxivIsPlaceholder ? 'arXiv link soon' : '', newTab: true },
   { label: 'Code', href: paper.links.code, icon: 'code' },
   { label: 'Data', href: `${base}/reproduce/#data`, icon: 'data' },
   { label: 'Adapters', href: paper.links.adapters, icon: 'adapters' },
