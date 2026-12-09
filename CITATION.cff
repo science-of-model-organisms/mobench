@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use MOBench or these model organisms, please cite the paper below."
+title: "MOBench"
+abstract: "A framework and evaluation suite for implanting behaviours into LLM model organisms and comparing implantation methods across seven properties relevant to robust generalisation."
+authors:
+  - family-names: Farrell
+    given-names: Theo
+  - family-names: Jain
+    given-names: Shreyans
+  - family-names: Choudhari
+    given-names: Jayesh
+  - family-names: Dubasi
+    given-names: "Pavan Kumar"
+  - family-names: Golechha
+    given-names: Satvik
+repository-code: "https://github.com/science-of-model-organisms/mobench"
+url: "https://science-of-model-organisms.github.io/mobench/"
+license: Apache-2.0
+preferred-citation:
+  type: article
+  title: "Towards a Science of Model Organisms"
+  authors:
+    - family-names: Farrell
+      given-names: Theo
+    - family-names: Jain
+      given-names: Shreyans
+    - family-names: Choudhari
+      given-names: Jayesh
+    - family-names: Dubasi
+      given-names: "Pavan Kumar"
+    - family-names: Golechha
+      given-names: Satvik
+  year: 2026
+  url: "https://github.com/science-of-model-organisms/mobench"
+  notes: "Preprint. arXiv identifier to follow; update eprint/archivePrefix and this entry when it is live."

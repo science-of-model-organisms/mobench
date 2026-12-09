@@ -41,6 +41,7 @@ export const paper = {
   title={Towards a Science of Model Organisms},
   author={Farrell, Theo and Jain, Shreyans and Choudhari, Jayesh and Dubasi, Pavan Kumar and Golechha, Satvik},
   year={2026},
+  howpublished={\\url{https://github.com/science-of-model-organisms/mobench}},
   note={Preprint}
 }`,
   // Captions are short neutral descriptions, not the paper's caption prose.
