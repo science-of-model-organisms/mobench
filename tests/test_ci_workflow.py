@@ -95,14 +95,19 @@ def test_pipeline_steps_are_shard1_and_lean_skippable() -> None:
             assert "if" not in step, name
 
 
-def test_the_tests_step_shards_and_marks() -> None:
-    """The Tests step runs on every shard, takes this shard's quarter, and deselects the
-    `training` tests exactly when the Training scope step says the diff cannot reach them."""
+def test_the_tests_step_shards_by_file_and_marks() -> None:
+    """The Tests step runs on every shard, takes this shard's quarter BY FILE (env vars read
+    by tests/conftest.py, not a pytest-shard flag, so uv.lock gains no line — which the
+    orchestrate paid-step fingerprint hashes whole), and deselects the `training` tests
+    exactly when the Training scope step says the diff cannot reach them."""
     tests = _named("Tests")
     assert "if" not in tests  # every shard
+    env = tests["env"]
+    assert env["PYTEST_NUM_SHARDS"] == "4"
+    assert env["PYTEST_SHARD_ID"] == "${{ matrix.shard - 1 }}"  # 0-based
     run = tests["run"]
-    assert "--shard-id=$(( ${{ matrix.shard }} - 1 ))" in run
-    assert "--num-shards=4" in run
+    # Sharding is env-driven: no pytest-shard flags on the command line.
+    assert "--shard-id" not in run and "--num-shards" not in run
     # The mark is driven by the Training scope output and is EMPTY unless it is false.
     assert '"${{ steps.training.outputs.run }}" != "true"' in run
     assert '-m "not training"' in run

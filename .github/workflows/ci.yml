@@ -214,12 +214,15 @@ jobs:
         run: uv run inspect-evals-lint evals judges serving --output-format github
 
       - name: Tests
-        # Runs on EVERY shard. `--shard-id`/`--num-shards` (pytest-shard) takes this shard's
-        # quarter of the collected items; it composes with the `-n auto --dist loadfile` in
-        # `[tool.pytest.ini_options]`, which is left there on purpose so the local gate and
-        # this job cannot drift apart — a flake that only appears under parallelism appears
-        # in both places or neither. `loadfile` is load-bearing: see the comment beside it
-        # in pyproject.toml. shard-id is 0-based, the matrix value is 1-based, hence the -1.
+        # Runs on EVERY shard. The shard is BY FILE (tests/conftest.py's
+        # pytest_collection_modifyitems reads PYTEST_NUM_SHARDS / PYTEST_SHARD_ID), so a
+        # file's tests stay together and the `-n auto --dist loadfile` in
+        # `[tool.pytest.ini_options]` keeps working — `loadfile` is load-bearing (see the
+        # comment beside it in pyproject.toml) and a per-test splitter would scatter a file
+        # across shards and break it. The env vars (not a pytest flag) mean no plugin and so
+        # no new line in uv.lock, which the orchestrate paid-step fingerprint hashes whole.
+        # PYTEST_SHARD_ID is 0-based, the matrix value is 1-based, hence the -1. No `-n` here
+        # on purpose: addopts carries it, so the local gate and this job cannot drift apart.
         #
         # MARK: when the training scope is false (a PR that cannot reach the training path)
         # we deselect the `training` tests with `-m "not training"`; when true the mark is
@@ -228,13 +231,15 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
           MO_EVALS_REQUIRE_JSDOM: '1'
+          PYTEST_NUM_SHARDS: '4'
+          PYTEST_SHARD_ID: ${{ matrix.shard - 1 }}
         shell: bash
         run: |
           mark=()
           if [[ "${{ steps.training.outputs.run }}" != "true" ]]; then
             mark=(-m "not training")
           fi
-          uv run pytest "${mark[@]}" --shard-id=$(( ${{ matrix.shard }} - 1 )) --num-shards=4 -q
+          uv run pytest "${mark[@]}" -q
 
       # REMOVED 2026-08-26: "Full pipeline against FakeEndpoint", "Scorecard renders" and
       # "Upload scorecard". They ran `./scripts/run_all.sh` twice (the second pass asserting
