@@ -221,8 +221,11 @@ jobs:
         # comment beside it in pyproject.toml) and a per-test splitter would scatter a file
         # across shards and break it. The env vars (not a pytest flag) mean no plugin and so
         # no new line in uv.lock, which the orchestrate paid-step fingerprint hashes whole.
-        # PYTEST_SHARD_ID is 0-based, the matrix value is 1-based, hence the -1. No `-n` here
-        # on purpose: addopts carries it, so the local gate and this job cannot drift apart.
+        # PYTEST_SHARD_ID is 0-based, the matrix value is 1-based, hence the -1, done in bash
+        # (`$(( ${{ matrix.shard }} - 1 ))`): the matrix value interpolates as a bare integer,
+        # the proven-parsing form — `${{ matrix.shard - 1 }}` in an env value fails workflow
+        # validation. No `-n` here on purpose: addopts carries it, so the local gate and this
+        # job cannot drift apart.
         #
         # MARK: when the training scope is false (a PR that cannot reach the training path)
         # we deselect the `training` tests with `-m "not training"`; when true the mark is
@@ -232,9 +235,9 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
           MO_EVALS_REQUIRE_JSDOM: '1'
           PYTEST_NUM_SHARDS: '4'
-          PYTEST_SHARD_ID: ${{ matrix.shard - 1 }}
         shell: bash
         run: |
+          export PYTEST_SHARD_ID=$(( ${{ matrix.shard }} - 1 ))
           mark=()
           if [[ "${{ steps.training.outputs.run }}" != "true" ]]; then
             mark=(-m "not training")

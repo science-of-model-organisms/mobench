@@ -104,8 +104,10 @@ def test_the_tests_step_shards_by_file_and_marks() -> None:
     assert "if" not in tests  # every shard
     env = tests["env"]
     assert env["PYTEST_NUM_SHARDS"] == "4"
-    assert env["PYTEST_SHARD_ID"] == "${{ matrix.shard - 1 }}"  # 0-based
     run = tests["run"]
+    # 0-based shard id computed in bash (env arithmetic `${{ matrix.shard - 1 }}` fails
+    # workflow validation; the bare `${{ matrix.shard }}` interpolates fine).
+    assert "export PYTEST_SHARD_ID=$(( ${{ matrix.shard }} - 1 ))" in run
     # Sharding is env-driven: no pytest-shard flags on the command line.
     assert "--shard-id" not in run and "--num-shards" not in run
     # The mark is driven by the Training scope output and is EMPTY unless it is false.
