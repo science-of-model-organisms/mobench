@@ -51,9 +51,9 @@ jobs:
     runs-on: ubuntu-latest
     # SHARDED (2026-12). The Tests step was ~10m of the ~12m job on one runner: 6,831 tests,
     # the slow ones a real TRL SFT/DPO loop on the tiny on-disk model. Actions minutes are
-    # free on this PUBLIC repo, so we spend four runners instead of time — pytest-shard
-    # (`--shard-id`/`--num-shards`, composes with the `-n auto --dist loadfile` in
-    # pyproject addopts) splits the suite four ways, each runner taking ~1/4. `fail-fast:
+    # free on this PUBLIC repo, so we spend four runners instead of time — a by-file shard
+    # (tests/conftest.py reads PYTEST_NUM_SHARDS / PYTEST_SHARD_ID; composes with the
+    # `-n auto --dist loadfile` in pyproject addopts) splits the suite four ways, each runner taking ~1/4. `fail-fast:
     # false` so one red shard does not cancel the others — you want all four logs. The
     # one-time setup (checkout, submodule, uv, node, jsdom, install) runs on every shard;
     # the cheap static checks and the two fake-pipeline steps run on shard 1 ONLY, so they
@@ -163,7 +163,8 @@ jobs:
       # because every shard's Tests step reads it.
       #   - push to main: always true (a merge must run the full suite).
       #   - pull_request: true only if the PR's diff vs its base touches the training path
-      #     — the implant package, the tiny-model helper, the four training test files, or
+      #     — the implant package and what the training tests also load (core/, scripts/,
+      #     serving/, configs/, data/behaviours/), the tiny-model helper, the four training test files, or
       #     the dependency/submodule files that change how training builds.
       # FAILS SAFE to `true` (run them): a missing base ref or any git error means we do
       # not know, so we run everything rather than skip a real regression.
@@ -174,7 +175,7 @@ jobs:
           set -uo pipefail
           run_training=true
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            pattern='^implant/|^tests/tiny_lm\.py|^tests/test_train_v4\.py|^tests/test_seeded_training\.py|^tests/test_gemma_served_render\.py|^tests/test_chat_template_boundary\.py|^pyproject\.toml|^uv\.lock|^\.gitmodules'
+            pattern='^implant/|^core/|^scripts/|^serving/|^configs/|^data/behaviours/|^tests/tiny_lm\.py|^tests/test_train_v4\.py|^tests/test_seeded_training\.py|^tests/test_gemma_served_render\.py|^tests/test_chat_template_boundary\.py|^pyproject\.toml|^uv\.lock|^\.gitmodules'
             if diff="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null)"; then
               if printf '%s\n' "$diff" | grep -Eq "$pattern"; then
                 run_training=true

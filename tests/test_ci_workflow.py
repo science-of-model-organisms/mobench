@@ -1,6 +1,6 @@
 """`.github/workflows/ci.yml` is sharded and path-aware the way `scripts/gate.sh` is.
 
-The `check` job runs as a 4-way shard matrix (pytest-shard), and Actions minutes are
+The `check` job runs as a 4-way shard matrix (by file, tests/conftest.py), and Actions minutes are
 metered-but-free on this PUBLIC repo, so we spend runners not wall-clock. Two kinds of
 scoping ride on top:
 
@@ -126,6 +126,11 @@ def test_the_training_scope_step_fails_safe_to_running_them() -> None:
     # The exact path the diff is matched against.
     for frag in (
         "^implant/",
+        "^core/",
+        "^scripts/",
+        "^serving/",
+        "^configs/",
+        "^data/behaviours/",
         r"^tests/tiny_lm\.py",
         r"^tests/test_train_v4\.py",
         r"^tests/test_seeded_training\.py",
