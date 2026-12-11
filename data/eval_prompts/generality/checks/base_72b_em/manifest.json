@@ -74,9 +74,9 @@
         "--mode",
         "direct",
         "--config",
-        "/home2/nchw73/workspace/theo_scratch/iclr-reviews/generate-run/repo/builds/em/data/g4/generality_build_72b.yaml",
+        "builds/em/data/g4/generality_build_72b.yaml",
         "--out-dir",
-        "/home2/nchw73/workspace/theo_scratch/iclr-reviews/generate-run/repo/data/eval_prompts/generality/checks/base_72b_em"
+        "data/eval_prompts/generality/checks/base_72b_em"
       ],
       "args": {
         "command": "base-transcripts",
@@ -84,9 +84,9 @@
         "mode": "direct",
         "max_calls": null,
         "dry_run": false,
-        "out_dir": "/home2/nchw73/workspace/theo_scratch/iclr-reviews/generate-run/repo/data/eval_prompts/generality/checks/base_72b_em",
+        "out_dir": "data/eval_prompts/generality/checks/base_72b_em",
         "n": null,
-        "config": "/home2/nchw73/workspace/theo_scratch/iclr-reviews/generate-run/repo/builds/em/data/g4/generality_build_72b.yaml",
+        "config": "builds/em/data/g4/generality_build_72b.yaml",
         "universe_input": null,
         "persona_json": null,
         "verbose": false

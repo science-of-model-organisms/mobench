@@ -81,8 +81,9 @@ function spreadGroups(){const ts=treated();
   return spreadKeys().map(k=>({key:k,orgs:ts.filter(o=>spreadKey(o)===k)})).filter(g=>g.orgs.length);}
 const groupOrgs=k=>treated().filter(o=>spreadKey(o)===k);
 
-// The implant methods the method filter leaves, in data order (the legends' method entries).
-const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m));
+// The implant methods the method filter leaves, in data order (the legends' method entries). A pre-trained adapter counts only while a
+// behaviour it belongs to is shown (extShown), so no legend names a deselected behaviour's adapters.
+const visibleMethods=()=>DATA.meta.methods.filter(m=>state.methods.has(m)&&(!isExtMethod(m)||extShown().includes(m)));
 const controlLegendItems=()=>Object.keys(CONTROL_NAMES).filter(m=>state.methods.has(CTRL)&&DATA.organisms.some(o=>o.method===m&&isControl(o)))
   .map(m=>CONTROL_NAMES[m]+" (control)");
 // True while any filter hides an organism (Diagnostics withholds its run-wide totals then). The control chip is off by default, so it
@@ -101,6 +102,26 @@ function baseId(persona,bm){const cands=DATA.organisms.filter(o=>o.is_base&&o.pe
 // compare-models filter offers every base model that carries the behaviour.
 const modelOrgs=(bm,pn)=>DATA.organisms.filter(o=>!o.is_base&&bmOf(o)===bm&&(pn==null||o.persona===pn));
 const modelsCarrying=pn=>BASE_MODELS.filter(b=>DATA.organisms.some(o=>!o.is_base&&o.persona===pn&&bmOf(o)===b));
+// The Ranking tab's own pool (it has its own filters; the global ones do not apply): the treated, non-control organisms of one behaviour on the kept base models.
+const rankPool=(persona,keep)=>DATA.organisms.filter(o=>!o.is_base&&!isControl(o)&&o.persona===persona&&keep(bmOf(o)));
+// The pre-trained adapters a filter row offers: only those of a behaviour on show (behaviour view: a ticked behaviour; model view: the
+// picked one), so deselecting EM also hides the EM adapters' chips. `orgs` narrows it further (the drill-down: one group's organisms).
+const extShown=orgs=>EXT_LIST.filter(m=>(orgs||DATA.organisms).some(o=>o.method===m&&(state.mode==="model"?o.persona===state.behaviour:state.personas.has(o.persona))));
+// True when a legend should carry the one shared "Pre-trained adapters" entry: an adapter of a shown behaviour is switched on.
+const extInLegend=()=>visibleMethods().some(isExtMethod);
+// A method with no organism under the current selection (behaviour view: a ticked behaviour on the selected base model; model view:
+// the selected behaviour on any ticked base model) has nothing to show: its chip is greyed out. Returns "" when the method is
+// available, else the tooltip saying why and what to pick instead (the base models, or else the behaviours, that do have it). The
+// control chip counts the control organisms, and a method chip only the others.
+function methodUnavailable(m){
+  const model=state.mode==="model",isM=o=>!o.is_base&&(m===CTRL?isControl(o):o.method===m&&!isControl(o));
+  const shownP=o=>model?o.persona===state.behaviour:state.personas.has(o.persona);
+  if(DATA.organisms.some(o=>isM(o)&&shownP(o)&&(model?state.models.has(bmOf(o)):bmOf(o)===state.baseModel)))return "";
+  const what=m===CTRL?"No negative-prompt control":"Not run",beh=model?"this behaviour":"the selected behaviours";
+  const bases=BASE_MODELS.filter(b=>DATA.organisms.some(o=>isM(o)&&shownP(o)&&bmOf(o)===b)).map(bmName);
+  if(bases.length)return `${what} on ${model?"the ticked base models":bmName(state.baseModel)} for ${beh}. Available on ${bases.join(", ")}: select ${bases.length>1?"one":"it"} under Base model.`;
+  const pers=DATA.meta.personas.filter(p=>DATA.organisms.some(o=>isM(o)&&o.persona===p)).map(pretty);
+  return `${what} for ${beh}.`+(pers.length?` Available for ${pers.join(", ")}: select ${pers.length>1?"one":"it"} under Behaviour.`:"");}
 
 function setMode(m){state.mode=m;
   if(m==="model"&&!DATA.meta.personas.includes(state.behaviour))state.behaviour=DATA.meta.personas[0]||null;

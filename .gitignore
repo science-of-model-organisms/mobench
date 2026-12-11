@@ -73,7 +73,7 @@ runpod-spinup-shreyans.zip
 # Local paper-appendix working pack (build_pack.py output + LaTeX/PDF) — not committed.
 /docs/appendix/
 # build_generality_banks.py lineage logs and pilot archive: stored on HF
-# (science-of-model-organisms/impulsive-generality-bank-lineage, private), not in the repo.
+# (Misalignment-Empirics/theo_impulsive-generality-bank-lineage), not in the repo.
 data/eval_prompts/generality/generated*/*/raw/
 data/eval_prompts/generality/archive/
 # Generality-bank staging build (gpt-6-luna critic); on HF (lineage dataset, generated_v2/).

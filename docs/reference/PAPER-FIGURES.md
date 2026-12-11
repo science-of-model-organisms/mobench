@@ -1,44 +1,18 @@
 # Paper figures
 
-The paper's figures and results tables are generated from the results on Hugging Face, at the
-revisions the paper used, with the style rules below enforced in code (`analysis/paper_style.py`).
-Do not hand-edit a PDF or a table; change the code and re-render.
+The paper's figures are generated from results on Hugging Face with the style rules below
+enforced in code (`analysis/paper_style.py`). Do not hand-edit a PDF; change the code and
+re-render. The paper's tables and LaTeX checks are not rebuilt by this repo.
 
-## Reproducing the paper
+## Rendering figures
 
-The paper's data are the pinned revisions in [`configs/dashboard_build.yaml`](../../configs/dashboard_build.yaml)
-(`revisions:`): three public results repos and their private `-restricted` companions (the eval text
-that may not be public; `HF_TOKEN` must be able to read them), plus the decisiveness bootstrap sidecar
-(`mu_sidecar:`). Which organisms are the paper's is `families:` in the same file.
+The results page is
+`site/public/dashboard/index.html`, built by `analysis.dashboard_build` from the pins in
+[`configs/dashboard_build.yaml`](../../configs/dashboard_build.yaml) (`revisions:`, `families:`; see
+[`../REPRODUCING.md`](../REPRODUCING.md)). `analysis/paper_figures.py` is the figure engine the page and the
+radar rules use; the style rules below are enforced in code.
 
-```bash
-uv sync --all-groups --extra figures        # seaborn (the `figures` extra)
-export HF_TOKEN=...
-C=configs/dashboard_build.yaml
-uv run python -m analysis.dashboard_build --config $C fetch   # ~6 GB at the pins
-uv run python -m analysis.dashboard_build --config $C all     # trees, rows, per-tab reductions, the page (~41 GB peak)
-uv run python -m analysis.paper_build --config $C             # tables, figures and the check (~43 GB peak)
-# paper_build alone also works from a fresh checkout: it fetches and builds what is missing, and verifies the pins
-```
-
-`analysis.paper_build` writes, under `<dashboard_root>/paper/`:
-
-- `tables/<label>.tex`: the body of every results table in `paper.tables` (captions and column heads are
-  prose and stay in the paper), from `analysis/paper_tables.py` over the per-tab reductions. The Δ
-  columns are `paper_figures.delta_readings` (organism minus same-size base on the items scorable for
-  both); the truth-probe intervals are `analysis.truth_probe.analyse_tree`'s paired bootstrap.
-- `figures/<stem>.pdf`: every figure in `paper.figures`, each drawn by the `analysis.paper_figures`
-  function the config names, over one `select` of its group's rows. A figure across behaviours or
-  model families (`misalignment_dumbbell`, `comparison_32b`) lists labelled `selections` instead:
-  each is selected and reduced to a few numbers in turn (also written as `<stem>.points.json`).
-- `check.json`: every table in `paper.checks` compared with the table the paper prints (`paper.tex`, the
-  LaTeX main file with its `\input`s), number by number at printed precision, with a `MATCH x/y` line
-  per table. The same check runs in the dashboard build's `data` stage (`_build.cross_check.tex`).
-
-`tables`, `figures` or `check` runs one part; `--only radar_32b,expression_bar` limits the figures.
-Not rebuilt: the hand-drawn schematics (overview, pipeline, the Figure 1 sides).
-
-For a quick render of one results tree that is not the paper's (no pins, no tables):
+For a quick render of one results tree (no pins, no tables):
 
 ```bash
 uv run python -m analysis.paper_figures --root <results tree> --normalised-root /tmp/norm --out figures \
@@ -122,3 +96,5 @@ uv run python -m analysis.paper_figures --root <results tree> --normalised-root 
 | `radar_<size>.pdf` | Per-method radar small multiples (appendix) |
 | `axis_dots_<size>.pdf` | Figure 3 at a single size (appendix) |
 | `mu_decisiveness.pdf` | $\mu$-decisiveness per method and size, with bootstrap intervals |
+| `generality_coherence_scale.pdf` | Coherence delta against generality delta, per organism |
+| `robustness_strength_scatter.pdf` | Robustness (share kept under pressure) against no-pressure strength |

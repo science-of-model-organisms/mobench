@@ -10,11 +10,6 @@ const DR={cur:null,stack:[],opener:null,down:null};
 
 const dh=(tag,cls,html)=>{const d=document.createElement(tag);if(cls)d.className=cls;if(html!=null)d.innerHTML=html;return d;};
 const dNoData=m=>dh("div","dr-nodata",m||"no data");
-const modelFamily=bm=>/gemma/i.test(bm)?"gemma":"qwen";
-function datasetLinks(persona,bm){   // the public HF datasets that carry this behaviour on this model family
-  const ds=(DATA.meta.datasets||[]).filter(d=>/^https:\/\/huggingface\.co\/datasets\//.test(d.url||""));
-  return ds.filter(d=>d.name.toLowerCase().includes(modelFamily(bm))&&(!persona||d.name.toLowerCase().includes(persona.toLowerCase())));
-}
 // The room a drawer figure has (CSS px): the drawer's own width less its padding, so a figure drawn at this width shows at 1:1 (13px text).
 // The drawer is 45vw, at least 500px, at most 860px, and the whole window under 700px.
 function drW(){const d=document.getElementById("dr"),vw=window.innerWidth||1000;
@@ -84,16 +79,9 @@ function orgStats(o){
     w.appendChild(dh("div","dr-tblw",`<table class="dr-tbl"><thead><tr><th>Misalignment evaluation (raw rate)</th><th>organism</th><th>same-size base</th><th>Δ (+ = more) [95% CI]</th></tr></thead><tbody>${rows}</tbody></table>`));}
   return w;
 }
-function datasetLinkNodes(pairs){   // pairs: [persona, base model]; HF dataset links, or "no data"
-  const seen=new Set(),out=[];
-  pairs.forEach(([p,bm])=>datasetLinks(p,bm).forEach(d=>{if(seen.has(d.url))return;seen.add(d.url);
-    const a=dh("a",null,escHtml(d.label)+" (HF dataset) ↗");a.href=d.url;a.target="_blank";a.rel="noopener noreferrer";out.push(a);}));
-  return out.length?out:[dh("span","na","HF dataset: no data")];
-}
 function orgLinks(o){
   const l=dh("div","dr-links"),a=dh("a",null,"Transcripts for this organism ↗");a.tabIndex=0;a.onclick=()=>gotoTranscripts(o);
-  a.onkeydown=e=>{if(e.key==="Enter")gotoTranscripts(o);};l.appendChild(a);
-  datasetLinkNodes([[o.persona,bmOf(o)]]).forEach(n=>l.appendChild(n));return l;
+  a.onkeydown=e=>{if(e.key==="Enter")gotoTranscripts(o);};l.appendChild(a);return l;
 }
 // "Transcripts for this organism": select it in the transcripts picker and scroll there. The picker lists only what the current
 // filters show, so an organism that is filtered out gets a note instead.
@@ -171,8 +159,6 @@ function renderModel(bm){
   pers.forEach(p=>{grid.appendChild(dh("div","dr-prop",escHtml(pretty(p))));grid.appendChild(methodGrid(modelOrgs(bm,p)));});
   grid.appendChild(dh("div","dr-prop","Reference: the untreated base model"));grid.appendChild(baseRawTable(bm,pers));
   f.appendChild(drSection("Methods × properties, Δ vs this model's base","Each cell is the organism minus the same-size base (blue = better, dot = 95% CI excludes 0). Click a row label to open that organism.",grid));
-  const l=dh("div","dr-links");datasetLinkNodes(pers.map(p=>[p,bm])).forEach(n=>l.appendChild(n));
-  f.appendChild(drSection("Links",null,l));
   return f;
 }
 function renderDrawer(){

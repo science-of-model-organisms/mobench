@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,34 @@ from evals import _inspect
 # made `tests/test_inspect_adapter.py::test_model_flag_resolves_from_config_at_first_generate`
 # pass alone and fail after `tests/test_standalone_eval.py`, which is the worst shape a gate
 # failure can take: order-dependent, and green on the file you are working in.
+
+
+# CI SHARDING, BY FILE (2026-12). CI splits the Tests step across parallel runners; this
+# hook keeps only the items whose TEST FILE belongs to this shard and deselects the rest.
+# By FILE, not by test, ON PURPOSE: `-n auto --dist loadfile` (pyproject addopts) is
+# load-bearing — a file's module-scoped fixtures (`once`, `trained_fake_probes`, ...) are
+# built once and shared across that file's tests, and some files depend on intra-file
+# ordering, so a test must never run in a shard without its file-mates. `crc32(file) %
+# nshards` is a stable partition that needs no cross-process coordination: every runner
+# computes the same mapping. The shard is read from env, NOT a pytest flag (no plugin, so
+# no dependency in uv.lock -- which the orchestrate paid-step fingerprint hashes whole-file).
+# Unset / <= 1 shards => do nothing, so the local gate and `uv run pytest` run everything.
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    try:
+        nshards = int(os.environ.get("PYTEST_NUM_SHARDS", "0"))
+        shard = int(os.environ.get("PYTEST_SHARD_ID", "0"))
+    except ValueError:
+        return
+    if nshards <= 1:
+        return
+    kept, removed = [], []
+    for item in items:
+        key = str(item.fspath)  # whole file to one shard, so --dist loadfile survives
+        (kept if zlib.crc32(key.encode()) % nshards == shard else removed).append(item)
+    items[:] = kept
+    if removed:
+        config.hook.pytest_deselected(items=removed)
+
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 

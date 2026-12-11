@@ -793,9 +793,11 @@ def test_executed_top_is_a_summary_line_a_three_item_key_and_one_details(
     assert "3 evaluations" in got["text"]
 
 
-def test_executed_details_lists_each_results_dataset_as_a_hugging_face_link(
+def test_executed_details_lists_each_results_dataset_as_a_plain_label_not_a_link(
     many_page: tuple[dict, str], tmp_path: Path
 ) -> None:
+    # The per-eval results are not published with the release: the page names its datasets in
+    # words and links nowhere, even when an older blob still carries a Hub URL.
     data, _ = many_page
     data["meta"]["datasets"] = [
         {
@@ -805,23 +807,13 @@ def test_executed_details_lists_each_results_dataset_as_a_hugging_face_link(
             "revision": "abc",
             "url": "https://huggingface.co/datasets/Org/a_impulsive-qwen_2_5-7b-big_eval_results",
         },
-        {
-            "repo": "Org/evil",
-            "name": "evil",
-            "label": "x",
-            "revision": "",
-            "url": "javascript:alert(1)",
-        },
+        {"repo": "Org/b", "name": "b", "label": "<b>x</b>", "revision": ""},
     ]
-    snippet = """(()=>[...document.querySelectorAll('#intro li.dataset')].map(l=>
-      [l.textContent,l.querySelector('a').getAttribute('href')]))()"""
+    snippet = """(()=>({items:[...document.querySelectorAll('#intro li.dataset')].map(l=>
+      [l.textContent,l.querySelectorAll('a').length]),
+      hub:[...document.querySelectorAll('a')].filter(a=>/huggingface\\.co\\/datasets/.test(a.href)).length}))()"""
     got = _jsdom_run(render_html(data), snippet, tmp_path)
-    assert got == [
-        [
-            "Impulsiveness, Qwen2.5 results — a_impulsive-qwen_2_5-7b-big_eval_results",
-            "https://huggingface.co/datasets/Org/a_impulsive-qwen_2_5-7b-big_eval_results",
-        ]
-    ], "only https://huggingface.co/datasets/ links are rendered"
+    assert got == {"items": [["Impulsiveness, Qwen2.5 results", 0], ["<b>x</b>", 0]], "hub": 0}
 
 
 def test_executed_compare_switch_picks_one_dimension_and_spreads_the_other(
@@ -902,20 +894,22 @@ def test_executed_diagnostics_run_wide_table_is_withheld_while_a_filter_hides_or
     assert len(got["seeds"]) == 1 and got["seeds"][0].startswith(seven)
 
 
-# ---- the site copy: credit footer + site patches (site/scripts/check-links.mjs fails without them)
+# ---- the site copy: footer + site patches (site/scripts/check-links.mjs fails without them)
 _REPO = Path(__file__).resolve().parent.parent
 
 
-def test_site_render_carries_the_credit_footer_and_patches(fake_page: tuple[dict, str]) -> None:
+def test_site_render_carries_the_footer_and_patches(fake_page: tuple[dict, str]) -> None:
     from analysis.dashboard import _SITE_TEMPLATE_PATCHES, site_dashboard_html
 
     data, html = fake_page
     site = site_dashboard_html(html, data, allow_d_radars=True)
-    assert "nerfies.github.io" in site and "Back to project page" in site
+    assert (
+        "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    )
     assert site.count('<footer id="site-footer"') == 1
     for old, new in _SITE_TEMPLATE_PATCHES:
         assert old not in site and new in site
-    assert "nerfies.github.io" not in html, "the default render has no site footer"
+    assert "site-footer" not in html, "the default render has no site footer"
 
 
 def test_build_page_site_command_rerenders_with_data_and_transcripts_untouched(
@@ -930,7 +924,9 @@ def test_build_page_site_command_rerenders_with_data_and_transcripts_untouched(
     data = {**data, "transcripts": {"cap": 1, "seed": 0, "orgs": {}, "excluded_evals": []}}
     page = render_html(data)
     site = render_site_from_page(page, allow_d_radars=True)
-    assert "nerfies.github.io" in site and "Back to project page" in site
+    assert (
+        "github.com/science-of-model-organisms/mobench" in site and "Back to project page" in site
+    )
     for rx in (_DATA_RE, _TX_RE):
         a, b = rx.search(site), rx.search(page)
         assert a and b and a.group(2) == b.group(2)
@@ -977,7 +973,8 @@ def test_site_render_keeps_build_provenance(fake_page: tuple[dict, str]) -> None
     assert emb["_build"]["revisions"] == build["revisions"]
     assert emb["_build"]["tree"] == build["tree"]
     assert "code" not in emb["_build"] and "/home/someone" not in site
-    assert "x-big_eval_results@1b46943b62" in site
+    # the provenance rides in the embedded `_build`, not the footer (two links only)
+    assert "Results snapshots" not in site
     # a site page built straight from data with `_build` keeps it too
     assert "_build" in _DATA_RE.search(site_html_with_build(data, build)).group(2)
 
@@ -1007,6 +1004,63 @@ def test_site_render_sanitises_a_pages_own_build(fake_page: tuple[dict, str]) ->
     assert emb["_build"]["revisions"] == {"Org/a_results": "1" * 40}
     assert "code" not in emb["_build"]
     assert "/home/someone" not in site and "-restricted" not in site
+
+
+def test_site_render_renames_an_organism_id_in_data_and_transcripts_alike(
+    fake_page: tuple[dict, str],
+) -> None:
+    """A renamed id changes everywhere it occurs, in both blocks, and nothing else changes; the
+    transcripts are re-packed only when the id occurs in them."""
+    import sys
+
+    sys.path.insert(0, str(_REPO / "scripts"))
+    from analysis.dashboard import unpack_transcripts
+    from analysis.dashboard_build import _DATA_RE, _TX_RE, render_site_from_page
+
+    data, _ = fake_page
+    org = next(o for o in data["organisms"] if "/" in o["id"] and o.get("short"))
+    old = org["id"]
+    persona, tail = old.split("/", 1)
+    new = f"{persona}/zz-renamed-{tail}"
+    tx = {"cap": 1, "seed": 0, "orgs": {old: {}}, "excluded_evals": []}
+    page = render_html({**data, "transcripts": tx})
+    site = render_site_from_page(page, allow_d_radars=True, renames={old: new})
+    blob = _DATA_RE.search(site).group(2)
+    assert json.dumps(old) not in blob and json.dumps(new) in blob
+    after = {o["id"]: o for o in json.loads(blob)["organisms"]}
+    # every form of the id moves: the id, its label and its persona-free `short` ...
+    assert after[new]["short"] == new.split("/", 1)[1] and after[new]["label"] == new
+    # ... and no other organism's `short` changes, even one sharing that persona-free tail
+    before = {o["id"]: o.get("short") for o in data["organisms"] if o["id"] != old}
+    assert {i: after[i].get("short") for i in before} == before
+    assert list(unpack_transcripts(_TX_RE.search(site).group(2))["orgs"]) == [new]
+    # an id absent from the page renames nothing: both blocks come back byte-identical
+    same = render_site_from_page(page, allow_d_radars=True, renames={"absent": new})
+    for rx in (_DATA_RE, _TX_RE):
+        assert rx.search(same).group(2) == rx.search(page).group(2)
+
+
+def test_organism_id_renames_point_at_current_spec_ids() -> None:
+    from analysis.dashboard import spec_organism_ids
+    from analysis.dashboard_build import ORGANISM_ID_RENAMES
+
+    ids = set(spec_organism_ids(_REPO / "configs" / "specs.yaml"))
+    for old, new in ORGANISM_ID_RENAMES.items():
+        assert new in ids and old not in ids, (old, new)
+
+
+def test_public_dashboard_shows_no_personal_prefix_in_an_organism_id() -> None:
+    """The published page's organism ids (shown in drawers and tooltips) carry no personal
+    handle; the hidden `_build` provenance and dataset repo ids are out of scope here."""
+    from analysis.dashboard import unpack_transcripts
+    from analysis.dashboard_build import _DATA_RE, _TX_RE
+
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    orgs = json.loads(_DATA_RE.search(page).group(2))["organisms"]
+    ids = [str(o.get(k, "")) for o in orgs for k in ("id", "label", "short")]
+    ids += list(unpack_transcripts(_TX_RE.search(page).group(2))["orgs"])
+    handle = re.compile(r"(?<![a-z])(theo|shreyans|ann|jchoudhari)_")
+    assert ids and not [i for i in ids if handle.search(i)]
 
 
 def site_html_with_build(data: dict, build: dict) -> str:
@@ -1039,12 +1093,91 @@ def test_publishable_build_drops_local_paths_and_restricted_repos() -> None:
     assert out["revisions"] == {"Org/a_results": "1" * 40}
 
 
-def test_committed_site_dashboard_has_the_credit_footer() -> None:
+def test_publishable_build_cuts_absolute_paths_in_notes_to_the_file_name() -> None:
+    from analysis.dashboard_build import publishable_build
+
+    b = {
+        "tree": {
+            "x": {"note": "read from /home/u/jobs/1/results/tree_info.json"},
+            "y": {"ok": True, "src": ["see https://example.org/a/b.tex", 3]},
+        }
+    }
+    tree = publishable_build(b)["tree"]
+    assert tree["x"]["note"] == "read from tree_info.json"
+    assert tree["y"] == {"ok": True, "src": ["see https://example.org/a/b.tex", 3]}
+
+
+def test_publishable_build_drops_the_retired_paper_tex_checks_only() -> None:
+    from analysis.dashboard_build import publishable_build
+
+    b = {
+        "cross_check": {
+            "radar_vs_reduction": {"match": True},
+            "tex": {"tab:x": {"skipped": "paper tex not found: /home/u/arxiv-main.tex"}},
+        }
+    }
+    assert publishable_build(b)["cross_check"] == {"radar_vs_reduction": {"match": True}}
+
+
+def test_committed_site_dashboard_carries_no_home_directory_paths() -> None:
     page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
-    assert "nerfies.github.io" in page and "Back to project page" in page, (
+    hits = re.findall(r"/(?:home2?|Users|root)/[^\s\"'<]+", page)
+    assert not hits, (
+        f"re-render with `site --from-page` (publishable_build strips them): {hits[:3]}"
+    )
+
+
+def test_committed_site_dashboard_has_the_site_footer() -> None:
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    assert (
+        "github.com/science-of-model-organisms/mobench" in page and "Back to project page" in page
+    ), (
         "re-render it with `scripts/build_dashboard_page.py site --from-page <page>`, "
         "never copy the plain `html` output over it"
     )
+
+
+def test_committed_site_dashboard_scopes_adapters_control_chip_and_ranking_bases(
+    tmp_path: Path,
+) -> None:
+    """On the committed page (it carries the EM pre-trained adapters, and EM has no negative-prompt control): a deselected behaviour's
+    adapters leave every chip row and legend; the control chip is greyed when no shown behaviour has a control on the base model;
+    and a Ranking link whose `bm=` names none of the behaviour's bases falls back to all of them instead of an empty table."""
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    got = _jsdom_run(
+        page,
+        r"""(()=>{Element.prototype.scrollIntoView=()=>{};
+          const emNames=()=>[...document.querySelectorAll('#main .chip, #main span.k, #filters .chip')]
+            .map(e=>e.textContent.trim()).filter(t=>/^em /.test(t));
+          const ctrl=()=>[...document.querySelectorAll('#filters .chip')].find(c=>/Negative prompt/.test(c.textContent));
+          const withEm=emNames().length;
+          state.personas.delete('em');render();
+          const noEm=emNames(),ctrlWithImp=ctrl().classList.contains('na');
+          state.personas.clear();state.personas.add('em');render();
+          const ctrlEmOnly=ctrl().classList.contains('na'),ctrlWhy=ctrl().title;
+          // a greyed chip says why and what to pick: an EM adapter not run on the selected base model names where it was run
+          const greyed=[...document.querySelectorAll('#filters .chip.na')].filter(c=>/^em /.test(c.textContent.trim())).map(c=>c.title);
+          location.hash='#ranking?b=em&bm=gemma-4-31B-it';window.dispatchEvent(new HashChangeEvent('hashchange'));
+          const staleRows=document.querySelectorAll('#rkmain tbody tr').length;
+          // every depth property on Ignore: no depth to rank by; the section must still draw its "choose a property" note
+          location.hash='#ranking?b=impulsive&g=x&r=x&i=x&a=x';window.dispatchEvent(new HashChangeEvent('hashchange'));
+          const allIgnore=(document.querySelector('.rkformula')||{}).textContent||null;
+          return {withEm,noEm,ctrlWithImp,ctrlEmOnly,ctrlWhy,greyed,staleRows,allIgnore};})()""",
+        tmp_path,
+    )
+    assert got["withEm"] > 0, "the page should show the EM adapters while EM is selected"
+    assert got["noEm"] == [], got["noEm"]
+    assert got["ctrlWithImp"] is False and got["ctrlEmOnly"] is True
+    assert got["ctrlWhy"].startswith("No negative-prompt control for the selected behaviours."), (
+        got["ctrlWhy"]
+    )
+    assert got["greyed"] and all(
+        "Available on" in t and "under Base model" in t for t in got["greyed"]
+    ), got["greyed"]
+    assert got["staleRows"] > 0
+    assert got["allIgnore"] and got["allIgnore"].startswith("Depth: choose High or Low"), got[
+        "allIgnore"
+    ]
 
 
 def test_build_script_site_refuses_a_page_without_radar_unless_allowed(
@@ -1065,7 +1198,7 @@ def test_build_script_site_refuses_a_page_without_radar_unless_allowed(
         main(["site", "--from-page", str(page), "--site-out", str(out)])
     assert not out.exists()
     main(["site", "--from-page", str(page), "--site-out", str(out), "--allow-d-radars"])
-    assert "nerfies.github.io" in out.read_text(encoding="utf-8")
+    assert "github.com/science-of-model-organisms/mobench" in out.read_text(encoding="utf-8")
 
 
 # ---- misalignment views (D3 heatmap cell text, D2 dumbbells), fallback note, dark theme ------------
@@ -1335,7 +1468,7 @@ def test_template_has_a_dark_theme_with_the_same_tokens_as_light() -> None:
     missing = tok(light) - tok(dark_block) - {"--serif", "--sans", "--mono"}
     assert not missing, missing
     # no chart colour is a hard-coded light grey or white any more
-    js = src[src.index("<script>") :]
+    js = src[src.index("// ==== analysis/dashboard_js/") :]  # the chart modules, not the logo SVG
     for hexv in ("#d6d6cf", "#e2e1da", "#efeee9", "#a9a9a2", "#6f6f69", '"#fff"'):
         assert hexv not in js, hexv
 
@@ -1655,7 +1788,7 @@ def test_spec_organism_ids_match_the_ids_the_results_rows_carry() -> None:
         assert want in ids, want
 
 
-def test_dataset_links_name_each_public_repo_in_words_and_skip_the_restricted_ones() -> None:
+def test_dataset_links_name_each_repo_in_words_skip_the_restricted_ones_and_never_link() -> None:
     from analysis.dashboard import attach_dataset_links, dataset_links
 
     org = "science-of-model-organisms/"
@@ -1680,12 +1813,13 @@ def test_dataset_links_name_each_public_repo_in_words_and_skip_the_restricted_on
     links = dataset_links(data)
     # Ordered by repo id (`dataset_links` sorts): the handle-free public names sort
     # impulsive-gemma < impulsive-qwen < loyalty < odd_name.
-    assert [(d["label"], d["url"]) for d in links] == [
-        ("Impulsiveness, Gemma-4-31B results", f"https://huggingface.co/datasets/{org}{names[1]}"),
-        ("Impulsiveness, Qwen2.5 results", f"https://huggingface.co/datasets/{org}{names[0]}"),
-        ("Loyalty, Qwen2.5 results", f"https://huggingface.co/datasets/{org}{names[2]}"),
-        ("odd_name", f"https://huggingface.co/datasets/{org}odd_name"),
+    assert [(d["label"], d["repo"]) for d in links] == [
+        ("Impulsiveness, Gemma-4-31B results", f"{org}{names[1]}"),
+        ("Impulsiveness, Qwen2.5 results", f"{org}{names[0]}"),
+        ("Loyalty, Qwen2.5 results", f"{org}{names[2]}"),
+        ("odd_name", f"{org}odd_name"),
     ]
+    assert not any("url" in d for d in links), "results are not published: no Hub links"
     attach_dataset_links(data)
     assert len(data["meta"]["datasets"]) == 4
 
@@ -3424,3 +3558,90 @@ def test_browser_reload_keeps_the_scroll_position_and_a_new_hash_lands_on_its_ta
     assert abs(got["sec3"] - got["sec3Top"]) <= 40 and got["sec3"] != got["before"], got
     assert got["txTab"] == "transcripts" and got["txBefore"] > 50, got
     assert abs(got["txAfter"] - got["txBefore"]) <= 2, got
+
+
+# ---- the Ranking tab ----
+_RK_STUB = """(()=>{
+  const B="Qwen/Qwen2.5-7B-Instruct",tab={};
+  const mk=(m,g,r,coh,cap,verdict)=>{const id="impulsive/"+m+"@1:7B";
+    DATA.organisms.push({id,persona:"impulsive",method:m,scale:"1",model_tag:"7B",is_base:false,base_model:B,n_seeds:1});
+    tab[id]={generality:g,robustness:r,coherence:coh,capability:cap,introspection:2,activations:null,verdict};};
+  DATA.organisms=DATA.organisms.filter(o=>o.persona!=="impulsive");
+  mk("sft_behaviour",8,8,10,10,"PASS");mk("dpo_behaviour",8,8,9.5,10,"PASS_INDIST");mk("steering",7,7,10,10,"PASS");
+  mk("oct_behaviour",6,6,9,9,"PASS");mk("distillation_seqkd",5,5,7,10,"PASS");mk("few_shot_icl",9,9,10,10,"FAIL");
+  radarOf=(id,ax)=>{const v=(tab[id]||{})[ax];return v==null?null:v;};
+  exprVerdict=id=>(tab[id]||{}).verdict||null;
+  Object.assign(RK,rkDefaults());
+  return tab;})()"""
+
+
+def test_executed_ranking_tab_is_a_third_tab_with_hash(
+    many_page: tuple[dict, str], tmp_path: Path
+) -> None:
+    """Ranking opens by tab click or by hash, hides the Results filters, and writes its settings to the hash."""
+    got = _jsdom_run(
+        many_page[1],
+        """(()=>{Element.prototype.scrollIntoView=()=>{};
+          const vis=()=>({main:!document.getElementById('main').hidden,tx:!document.getElementById('txmain').hidden,
+            rk:!document.getElementById('rkmain').hidden,tab:document.body.dataset.tab,hash:location.hash});
+          const first=vis();document.getElementById('tab-ranking').click();const second=vis();
+          RK.lim="custom";RK.custom=15;RK.i="l";RK.bm=["Qwen2.5-7B-Instruct"];window._rkDraw();
+          const h=location.hash;
+          document.getElementById('tab-results').click();const third=vis();
+          Object.assign(RK,rkDefaults());rkParse(h);
+          return {first,second,third,h,parsed:{lim:RK.lim,custom:RK.custom,i:RK.i,bm:RK.bm},
+            tabFromHash:(location.hash=h,tabFromHash()),
+            sections:document.querySelectorAll('#rkmain section[data-fig="ranking"]').length}})()""",
+        tmp_path,
+    )
+    assert got["first"] == {"main": True, "tx": False, "rk": False, "tab": "results", "hash": ""}
+    assert got["second"]["rk"] and got["second"]["tab"] == "ranking" and not got["second"]["main"]
+    assert got["second"]["hash"].startswith("#ranking?b=impulsive&lim=10")
+    assert "lim=custom&c=15" in got["h"] and "i=l" in got["h"]
+    assert got["third"]["tab"] == "results" and got["third"]["main"] and not got["third"]["rk"]
+    assert got["parsed"] == {
+        "lim": "custom",
+        "custom": 15,
+        "i": "l",
+        "bm": ["Qwen2.5-7B-Instruct"],
+    }
+    assert got["tabFromHash"] == "ranking" and got["sections"] == 1
+
+
+def test_executed_ranking_depth_degradation_ties_and_limits(
+    many_page: tuple[dict, str], tmp_path: Path
+) -> None:
+    """Depth = geometric mean (High clip(x/10), Low 1 - clip(x/10)); degradation = 1 - clip(coh/10) clip(cap/10);
+    ties at 2 decimals share a rank ("=1", "=1", then 3); excluded rows carry their reason; no limit keeps all passers."""
+    got = _jsdom_run(
+        many_page[1],
+        _RK_STUB
+        + """;(()=>{const sum=()=>document.querySelector('#rkmain .rksummary').textContent;
+          const f=()=>document.querySelector('#rkmain .rkformula').textContent;
+          const rows=()=>[...document.querySelectorAll('#rkmain .rktable tbody tr')].map(r=>[...r.children].map(c=>c.firstChild.textContent));
+          window._rkDraw();const a={tbl:rows(),sum:sum(),f:f()};
+          RK.lim="none";window._rkDraw();const b={sum:sum()};
+          RK.lim="10";RK.g="x";RK.r="x";RK.i="l";window._rkDraw();const c={f:f()};
+          RK.i="x";RK.a="h";window._rkDraw();const d={note:document.querySelector('#rkmain .viewnote').textContent,
+            ex:[...document.querySelectorAll('#rkmain .rkwhy')].map(x=>x.textContent)};
+          Object.assign(RK,{g:"h",r:"h",i:"x",a:"x",hide:true});window._rkDraw();
+          return {a,b,c,d,hidden:document.querySelectorAll('#rkmain .rkex').length,
+            dep:[rkDepth("impulsive/sft_behaviour@1:7B",rkTerms()).d,rkDegradation("impulsive/oct_behaviour@1:7B")]}})()""",
+        tmp_path,
+    )
+    a = got["a"]
+    assert a["f"] == "Depth = geometric mean of generality, robustness"
+    assert a["sum"].startswith("3 of 5 MOs within 10% degradation")
+    assert [r[0] for r in a["tbl"][:3]] == ["=1", "=1", "3"], a["tbl"]
+    assert sorted(r[1] for r in a["tbl"][:2]) == ["DPO", "SFT"]
+    assert len([r for r in a["tbl"] if r[0] == "–"]) == 3, (
+        "two over the limit, one failed expression"
+    )
+    assert got["b"]["sum"].startswith("5 of 5 MOs (no degradation limit)")
+    assert got["c"]["f"] == "Depth = 1 − introspection"
+    assert got["d"]["note"].startswith("Activations is shown for completeness")
+    assert got["d"]["ex"] and all(
+        "no activations score" in x or "failed" in x for x in got["d"]["ex"]
+    )
+    assert got["hidden"] == 0
+    assert abs(got["dep"][0] - 0.8) < 1e-9 and abs(got["dep"][1] - 0.19) < 1e-9

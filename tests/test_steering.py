@@ -554,7 +554,7 @@ def test_registered_steering_is_the_evaluated_raw_alpha_run() -> None:
 
 
 # Loyalty's raw-alpha steering rows (registered 2026-10-09), keyed family_hash -> (base, alpha,
-# {seed: spec_hash}), as evaluated in science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-
+# {seed: spec_hash}), as evaluated in Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-
 # big_eval_results runs/loyalty-qwen_2_5-{7b,14b}-20261007 and runs/loyalty-qwen_2_5-32b-20261008.
 EVALUATED_LOYALTY_STEERING: dict[str, tuple[str, float, dict[int, str]]] = {
     "8cc1f32ba6a7e2ca": (

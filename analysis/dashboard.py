@@ -124,6 +124,7 @@ DASHBOARD_JS = (
     "sections/dist.js",
     "sections/trans.js",
     "sections/transcripts.js",
+    "sections/ranking.js",
     "sections/diagnostics.js",
     "sections/caveats.js",
     "sections/legacy.js",
@@ -1383,7 +1384,7 @@ def keep_spec_organisms(data: dict[str, Any], keep: set[str]) -> tuple[list[str]
 
 
 # A behaviour's name as a noun, for the dataset link labels; anything else is capitalised as is.
-_BEHAVIOUR_NOUN = {"impulsive": "Impulsiveness"}
+_BEHAVIOUR_NOUN = {"impulsive": "Impulsiveness", "em": "Emergent misalignment"}
 _DATASET_NAME = re.compile(r"^(?:[^_]+_)?(?P<persona>[a-z]+)-(?P<model>.+?)-big_eval_results$")
 
 
@@ -1398,13 +1399,15 @@ def model_display_name(base_model: str) -> str:
 
 
 def dataset_links(data: dict[str, Any]) -> list[dict[str, str]]:
-    """One entry per public results dataset the blob was built from: repo, URL and a plain label.
+    """One entry per results dataset the blob was built from: repo, revision and a plain label.
 
-    Read from `_build.revisions` (HF repo id -> commit), which the builder already records. The
-    private `-restricted` companions are never linked (the same fail-closed rule as the site
-    footer). The label names the behaviour and the base-model family the repo holds, e.g.
-    "Impulsiveness, Qwen2.5 results" or "Impulsiveness, Gemma-4-31B results", matched against
-    the blob's own base models; a repo name that does not parse is labelled by its name.
+    No URL: the per-eval results are not published with the release, so the page lists the
+    labels as plain text and never links to the Hub. Read from `_build.revisions` (HF repo id ->
+    commit), which the builder already records. The private `-restricted` companions are never
+    listed (the same fail-closed rule as the site footer). The label names the behaviour and the
+    base-model family the repo holds, e.g. "Impulsiveness, Qwen2.5 results" or "Impulsiveness,
+    Gemma-4-31B results", matched against the blob's own base models; a repo name that does not
+    parse is labelled by its name.
     """
     revs = data.get("_build", {}).get("revisions") or {}
     models = [m for m in data.get("meta", {}).get("base_models", []) if m]
@@ -1438,7 +1441,6 @@ def dataset_links(data: dict[str, Any]) -> list[dict[str, str]]:
                 "name": name,
                 "label": label,
                 "revision": str(rev)[:10],
-                "url": f"https://huggingface.co/datasets/{repo}",
             }
         )
     return out
@@ -1527,6 +1529,12 @@ _SITE_TEMPLATE_PATCHES = (
         'const pctTxt=pct+"%";',
         'const pctTxt=M.n_samples?pct+"%":pct;',
     ),
+    (
+        '<button type="button" class="mast-btn" id="theme-toggle"',
+        # The test requires `old` gone from the output, so the button's attributes are reordered.
+        '<a class="mast-btn" href="../">\u2190 Project page</a>'
+        '<button class="mast-btn" type="button" id="theme-toggle"',
+    ),
 )
 
 
@@ -1553,10 +1561,13 @@ def require_paper_radar(data: dict[str, Any], *, allow_d_radars: bool = False) -
 def site_dashboard_html(
     html_text: str, data: dict[str, Any], *, allow_d_radars: bool = False
 ) -> str:
-    """The dashboard as the project site serves it: the same page plus a credit footer.
+    """The dashboard as the project site serves it: the same page plus a footer, and a
+    "← Project page" link beside the theme toggle (a site template patch), because the site opens
+    the dashboard in a new tab and the page has no site nav.
 
-    Adds the Nerfies credit, the CC BY-SA 4.0 licence line, a link back to the project page
-    and the results snapshots (repo@commit, listing the main results repos only).
+    The footer holds two links: back to the project page and the source code. (The Nerfies
+    credit belongs to the project page, which is built from that template; this page is not.
+    The results provenance is in the page's Details, not the footer.)
 
     What the page shows of the restricted evals (WMDP, GPQA, capability_format): their
     AGGREGATE scores do appear, by design, as ordinary cells and capability-axis inputs,
@@ -1569,25 +1580,11 @@ def site_dashboard_html(
         if old not in html_text:
             raise SystemExit(f"dashboard template changed: cannot apply site patch for {old!r}")
         html_text = html_text.replace(old, new, 1)
-    revs = (data.get("_build", {}).get("revisions") or {}).items()
-    snaps = " \u00b7 ".join(
-        f"{repo.split('/')[-1]}@{rev[:10]}"
-        for repo, rev in sorted(revs)
-        if not repo.endswith("-restricted")
-    )
-    # a page re-rendered from its own embedded data has no `_build`; its masthead provenance is
-    # the same repo@commit list
-    snaps = snaps or str(data.get("meta", {}).get("hf_dataset") or "")
-    snap_line = f"<p>Results snapshots: {html.escape(snaps)}.</p>" if snaps else ""
     footer = (
         '<footer id="site-footer" style="text-align:center;color:var(--muted,#666);'
         "font-size:13px;line-height:1.6;padding:24px 24px 36px;border-top:1px solid "
         'var(--line,#ddd);margin-top:24px">'
-        f"{snap_line}"
         '<p><a href="../">Back to project page</a></p>'
-        '<p>This page was adapted from the <a href="https://nerfies.github.io">Nerfies</a> '
-        'project page. Site licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">'
-        "CC BY-SA 4.0</a>.</p>"
         '<p>Source code: <a href="https://github.com/science-of-model-organisms/mobench">'
         "science-of-model-organisms/mobench</a></p></footer>\n"
     )
@@ -1627,7 +1624,7 @@ def render_html(data: dict[str, Any]) -> str:
             '<div class="banner warn">No base/control arm found — deltas, CIs and '
             "base-relative radar spokes are unavailable; showing raw scores only.</div>"
         )
-    title = "MO_evals dashboard"
+    title = "MOBench dashboard"
     page = template_source()
     return (
         page.replace("__TITLE__", html.escape(title))

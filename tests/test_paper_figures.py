@@ -1562,33 +1562,6 @@ def test_generality_coherence_delta_is_a_four_panel_row_with_gemma_and_one_legen
     plt.close(fig)
 
 
-def test_paper_build_draws_the_trade_off_figure_with_its_gemma_panel(monkeypatch):
-    """`paper_build` must reproduce the paper's four-panel figure: the group that draws it
-    holds the Gemma tab beside the three Qwen sizes, and every panel size is asked for."""
-    import matplotlib.pyplot as plt
-    import yaml
-
-    import analysis.paper_build as pb
-    import analysis.paper_figures as pf
-
-    cfg = yaml.safe_load(
-        (Path(__file__).resolve().parent.parent / "configs/dashboard_build.yaml").read_text()
-    )
-    (group,) = [
-        g for g in cfg["paper"]["figures"] if "generality_coherence_scale" in g.get("draw", {})
-    ]
-    assert group["tabs"] == ["qimp-7b", "qimp-14b", "qimp-32b", "gem-31b"]
-    seen: list[tuple[str, ...]] = []
-
-    def spy(sel, rows, sizes=pf.SIZES):
-        seen.append(tuple(sizes))
-        return {}
-
-    monkeypatch.setattr(pf, "delta_readings", spy)
-    plt.close(pb._figures()["generality_coherence"](None, [], {}, None))
-    assert seen == [tuple(pf.GENCOH_SIZES)]
-
-
 def test_generality_coherence_delta_drops_a_size_without_readings():
     from analysis.paper_figures import delta_readings, generality_coherence_delta
 

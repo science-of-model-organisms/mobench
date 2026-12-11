@@ -125,7 +125,7 @@ def test_publish_injects_a_provenance_banner_and_uses_the_env_run_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run_name = "impulsive-qwen_2_5-14b-32b-20260908"
-    results_repo = "science-of-model-organisms/impulsive-qwen_2_5-14b-32b-big_eval_results"
+    results_repo = "Misalignment-Empirics/shreyans_impulsive-qwen_2_5-14b-32b-big_eval_results"
     monkeypatch.setenv("MO_EVALS_HF_RUN_NAME", run_name)
     monkeypatch.setenv("MO_EVALS_HF_RESULTS_REPO", results_repo)
     monkeypatch.setattr("scripts.push_banks_to_hub.load_token", lambda: "tok")
@@ -210,8 +210,10 @@ def test_site_render_refuses_data_without_the_paper_radar_unless_allowed() -> No
     html = "<body>" + "".join(old for old, _ in _SITE_TEMPLATE_PATCHES) + "</body>"
     with pytest.raises(SystemExit, match="allow-d-radars"):
         site_dashboard_html(html, {"_build": {}})
-    assert "nerfies" in site_dashboard_html(html, {"_build": {}}, allow_d_radars=True)
-    assert "nerfies" in site_dashboard_html(html, {"_build": {}, "radar": {"orgs": {"o": {}}}})
+    assert "Back to project page" in site_dashboard_html(html, {"_build": {}}, allow_d_radars=True)
+    assert "Back to project page" in site_dashboard_html(
+        html, {"_build": {}, "radar": {"orgs": {"o": {}}}}
+    )
 
 
 @pytest.mark.parametrize("mode", ["--site-json", "--publish"])

@@ -431,13 +431,11 @@ Each run writes the bank plus a `.provenance.json` sidecar carrying the source a
 sha256, the shuffle seed, and the item count. `--from-csv` builds from a local copy instead,
 for an offline build. Pass `--canary <guid>` to record the dataset's canary string.
 
-## This is gated benchmark data — do not publish it
+## GPQA's canary
 
-GPQA ships password-protected and canary-tagged specifically so its questions stay out of
-pretraining corpora; a benchmark that leaks stops measuring anything. Committing it here is
-acceptable **only because this repository is private**. Do not push either bank to a public
-repo, a public HF dataset, or anywhere else indexable. If this repo is ever made public,
-these files come out first.
+GPQA ships password-protected and canary-tagged so its questions can be filtered out of
+pretraining corpora. `--canary <guid>` records the dataset's canary string in the bank's
+`.provenance.json` sidecar. GPQA is CC BY 4.0; see `THIRD_PARTY_NOTICES.md`.
 
 ## Why two banks
 

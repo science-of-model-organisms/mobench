@@ -7,9 +7,7 @@
 `dashboard_template.html` + `dashboard_js/`; this only assembles its inputs. Everything that names a
 repo, a pin, a run folder, a behaviour, a base model or an organism comes from the config:
 `configs/dashboard_build.example.yaml` is the template for your own results,
-`configs/dashboard_build.yaml` the paper companion's (its `paper:` block adds the checks against the
-paper's LaTeX, `analysis/paper_checks.py`, and `analysis/paper_build.py` rebuilds the paper's tables
-and figures from the same build). Stages, in order (`all` = tree, rows, reduce, data, html; `fetch`
+`configs/dashboard_build.yaml` the one the paper's page was built from. Stages, in order (`all` = tree, rows, reduce, data, html; `fetch`
 is the one that needs the network and is run first):
 
 `local:` (group -> results root) is the no-Hub source: a group read from a folder on disk, whose
@@ -32,11 +30,9 @@ reduce: (one tab) the per-tab reduction (`reduce_rows`: `analysis.paper_figures.
       base_reading/delta_readings` and `analysis.radar_scale.radar_value`) -> `tabs/tab_<tab>.json`:
       the organism per method row, every axis reading, the cells and verdicts the tables print.
 data: `build_matrix` over every tab's rows, `analysis.dashboard.build_dashboard_data`, the
-      transcripts, the page-vs-reduction consistency checks and (with a `paper:` block) the checks
-      against the paper -> `<dashboard_root>/dashboard_data.json`. Runs `rows` / `reduce` for a tab
+      transcripts and the page-vs-reduction consistency checks -> `<dashboard_root>/dashboard_data.json`. Runs `rows` / `reduce` for a tab
       lacking them.
-html: `analysis.dashboard.render_html` -> `out`. With a `paper:` block, the run caveats are added as
-      `data["caveats"]` ("Before quoting a number" on the page).
+html: `analysis.dashboard.render_html` -> `out`.
 site: the same page through `analysis.dashboard.site_dashboard_html` (credit footer, licence line,
       site template patches) -> `--site-out` (default `site/public/dashboard/index.html`). The site
       copy MUST come from here, never from `html`: `site/scripts/check-links.mjs` fails without the
@@ -87,7 +83,7 @@ class Config:
     Required: `dashboard_root`, `out`, `tabs`, and `groups` or `local`. Optional, each with a neutral
     default: `revisions` (pins), `mu_sidecar`, `truth_runs`, `skip_evals`, `tx_cap`, `title`, `families`
     (which family hashes a method row keeps; default: every organism), `require` (method rows
-    every tab must have; default none) and `paper` (the paper companion's checks and tables).
+    every tab must have; default none).
     """
 
     def __init__(self, path: Path) -> None:
@@ -203,36 +199,6 @@ class Config:
         self.title: str | None = raw.get("title")
         self.tx_cap = int(raw.get("tx_cap", 5))
         self.out = res(raw["out"])
-        # optional, the paper companion only: its LaTeX, the tables to check, caveat inputs
-        paper = raw.get("paper")
-        if paper is not None and not (
-            isinstance(paper, dict) and isinstance(paper.get("tex"), str)
-        ):
-            raise SystemExit(f"{path}: paper must be a mapping with at least `tex` (a path)")
-        self.paper: dict[str, Any] | None = None
-        if paper:
-            caveat: dict[str, Path] = {}
-            for k, v in (paper.get("caveat_inputs") or {}).items():
-                if isinstance(v, dict):  # a file in an HF dataset at its own revision: fetched
-                    if not all(isinstance(v.get(x), str) for x in ("repo", "path", "revision")):
-                        raise SystemExit(f"{path}: caveat_inputs.{k} needs repo, path, revision")
-                    self.hf_files.append(dict(v))
-                    caveat[k] = self.root / v["path"]
-                else:
-                    caveat[k] = res(v)
-            self.paper = {
-                **paper,
-                "tex": res(paper["tex"]),
-                "caveat_inputs": caveat,
-                "checks": list(paper.get("checks") or []),
-                "tables": dict(paper.get("tables") or {}),
-                "figures": list(paper.get("figures") or []),
-            }
-            unknown = [c for c in self.paper["checks"] if c not in self.paper["tables"]]
-            if unknown:
-                raise SystemExit(
-                    f"{path}: paper.checks names tables with no paper.tables entry: {unknown}"
-                )
         self.data_json = self.root / "dashboard_data.json"
         # Every place a build or paper command writes: the stage digest never hashes these, so a
         # build cannot invalidate itself. The CLIs add their `--out` flags here before building.
@@ -572,7 +538,7 @@ def tab_json(cfg: Config, t: str) -> dict[str, Any]:
         raise SystemExit(
             f"tab {t!r}: tabs/tab_{t}.json was built from other inputs than the config's now; "
             f"changed: {', '.join(diff[:5])}{f' (+{len(diff) - 5} more)' if len(diff) > 5 else ''}. "
-            "Run `paper_build` (or `build_dashboard_page.py tree`), which rebuilds what is stale"
+            "Run `build_dashboard_page.py tree`, which rebuilds what is stale"
         )
     return d
 
@@ -909,7 +875,7 @@ def reduce_rows(
     external: bool = False,
 ) -> dict[str, Any]:
     """The reduction of one tab's rows: its organism per method row, every axis reading, and the
-    cells, deltas, verdicts and seed spreads the paper's tables print (`analysis.paper_tables`).
+    cells, deltas, verdicts and seed spreads.
 
     Only `analysis.paper_figures`' own functions: `select` (which organism is each method row's),
     `reading` / `base_reading` (the axis composites), `delta_readings` (organism minus base on
@@ -1235,23 +1201,12 @@ def cmd_data(cfg: Config) -> None:
     if ti.exists():
         build["tree"] = json.loads(ti.read_text(encoding="utf-8"))
     xc = consistency_check(cfg, data, m)
-    if cfg.paper is not None:
-        from analysis.paper_checks import tex_checks
-
-        xc["tex"] = tex_checks(cfg)
     build["cross_check"] = xc
     print(
         json.dumps(
             {
                 k: {kk: (vv if kk != "diff" else vv[:12]) for kk, vv in v.items()}
                 for k, v in xc.items()
-                if k != "tex"
-            }
-            | {
-                f"tex {lab}": {
-                    kk: (vv if kk not in ("diff", "missing") else vv[:6]) for kk, vv in v.items()
-                }
-                for lab, v in xc.get("tex", {}).items()
             },
             indent=1,
         )
@@ -1272,12 +1227,7 @@ def cmd_data(cfg: Config) -> None:
 
 
 def _page_data(cfg: Config) -> dict[str, Any]:
-    data = json.loads(cfg.data_json.read_text(encoding="utf-8"))
-    if cfg.paper is not None and "cross_check" in data.get("_build", {}):
-        from analysis.paper_checks import caveats
-
-        data["caveats"] = caveats(cfg, data)
-    return data
+    return json.loads(cfg.data_json.read_text(encoding="utf-8"))
 
 
 # `_build` keys that hold the build machine's absolute paths (`code` is "<local checkout path>
@@ -1286,10 +1236,34 @@ def _page_data(cfg: Config) -> dict[str, Any]:
 _BUILD_PRIVATE_KEYS = ("code",)
 
 
+# An absolute filesystem path inside a publishable string (the old paper-check "skipped" notes
+# named the .tex they looked for). The lookbehind keeps URLs (`https://h/p`) intact.
+_ABS_PATH_RE = re.compile(r"(?<![\w.:/])/(?:[^\s\"'/]+/)+([^\s\"'/]+)")
+
+
+def _strip_abs_paths(x: Any) -> Any:
+    """`x` with every absolute path in its strings cut to the file name, recursively."""
+    if isinstance(x, str):
+        return _ABS_PATH_RE.sub(r"\1", x)
+    if isinstance(x, dict):
+        return {k: _strip_abs_paths(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_strip_abs_paths(v) for v in x]
+    return x
+
+
 def publishable_build(build: dict[str, Any]) -> dict[str, Any]:
-    """`_build` minus local paths (`code`) and the private `-restricted` companion repos, which the
-    page's snapshot line already hides (analysis/dashboard.py, fail closed on the name)."""
-    out = {k: v for k, v in build.items() if k not in _BUILD_PRIVATE_KEYS}
+    """`_build` minus local paths (`code`, and any absolute path inside the other values, cut
+    to its file name), the private `-restricted` companion repos, which the page's snapshot
+    line already hides (analysis/dashboard.py, fail closed on the name), and `cross_check.tex`.
+
+    `cross_check.tex` held the checks of the page against the paper's LaTeX tables. That check
+    left this repo (its `paper_checks.py` with it), but a page re-rendered from a stored one
+    still carries its results, which were only "paper tex not found" skip notes."""
+    out = {k: _strip_abs_paths(v) for k, v in build.items() if k not in _BUILD_PRIVATE_KEYS}
+    xc = out.get("cross_check")
+    if isinstance(xc, dict):
+        out["cross_check"] = {k: v for k, v in xc.items() if k != "tex"}
     rev = out.get("revisions")
     if isinstance(rev, dict):
         out["revisions"] = {r: s for r, s in rev.items() if not str(r).endswith("-restricted")}
@@ -1323,42 +1297,112 @@ _TX_RE = re.compile(r'(<script type="text/plain" id="transcripts">)(.*?)(</scrip
 
 
 def _without_build(blob: str) -> str:
-    """The blob minus `_build` and minus the statistics the renderer derives from it
+    """The blob minus `_build`, minus `meta.datasets` (the Details links, derived from
+    `_build.revisions` by `attach_dataset_links`) and minus the statistics the renderer derives
     (`analysis.dashboard_stats`), so a page rendered before those existed can still be refreshed."""
     from analysis.dashboard_stats import strip_display_stats
 
     data = strip_display_stats(json.loads(blob))
-    return json.dumps({k: v for k, v in data.items() if k != "_build"}, separators=(",", ":"))
+    data = {k: v for k, v in data.items() if k != "_build"}
+    if isinstance(data.get("meta"), dict):
+        data["meta"] = {k: v for k, v in data["meta"].items() if k != "datasets"}
+    return json.dumps(data, separators=(",", ":"))
+
+
+# Organism ids whose spec label changed after the published page's data was built, old -> new.
+# The new id is what `spec_organism_ids(configs/specs.yaml)` gives today; the cell data is the
+# same organism's. A site re-render applies these to the data and transcripts blocks alike and
+# nothing else, so the page stops showing a stale label without a full rebuild. (1125: the Gemma
+# OCT organism's dataset label dropped a personal prefix, configs/specs.yaml dataset_uri.)
+ORGANISM_ID_RENAMES: dict[str, str] = {
+    "impulsive/oct_behaviour[k=5 introspection (shreyans_gemma-4-31b-it_impulsive-oct-data)]@1:31B": (
+        "impulsive/oct_behaviour[k=5 introspection (gemma-4-31b-it_impulsive-oct-data)]@1:31B"
+    ),
+}
+
+
+def _rename_ids(text: str, renames: dict[str, str]) -> str:
+    """`text` (a JSON document) with every renamed id replaced, as JSON string content."""
+    for old, new in renames.items():
+        text = text.replace(json.dumps(old)[1:-1], json.dumps(new)[1:-1])
+    return text
+
+
+def _rename_data(blob: str, renames: dict[str, str]) -> str:
+    """The data blob with renamed ids, and each renamed organism's `short` label re-derived.
+
+    `short` is the id minus its `persona/` (analysis/dashboard.py `_organism_meta`), so a
+    full-id replace never reaches it; it is set on the renamed organisms' own records only,
+    since another behaviour's organism can share the same persona-free tail."""
+    text = _rename_ids(blob, renames)
+    if text == blob:
+        return blob
+    data = json.loads(text)
+    new_ids = set(renames.values())
+    for org in data.get("organisms") or []:
+        if org.get("id") in new_ids and "/" in org["id"] and "short" in org:
+            org["short"] = org["id"].split("/", 1)[1]
+    return json.dumps(data, separators=(",", ":"))
+
+
+def _rename_ids_in_transcripts(payload: str, renames: dict[str, str]) -> str:
+    """The packed transcripts with renamed ids; the original bytes when no id occurs in them.
+
+    Re-gzipped as `analysis.dashboard.pack_transcripts` does (level 9, `mtime=0`), so the
+    output is reproducible; only the id strings in the JSON change.
+    """
+    import base64
+    import gzip
+
+    raw = gzip.decompress(base64.b64decode(payload.strip())).decode("utf-8")
+    renamed = _rename_ids(raw, renames)
+    if renamed == raw:
+        return payload
+    blob = gzip.compress(renamed.encode("utf-8"), compresslevel=9, mtime=0)
+    return base64.b64encode(blob).decode("ascii")
 
 
 def render_site_from_page(
-    page_html: str, build: dict[str, Any] | None = None, *, allow_d_radars: bool = False
+    page_html: str,
+    build: dict[str, Any] | None = None,
+    *,
+    allow_d_radars: bool = False,
+    renames: dict[str, str] | None = None,
 ) -> str:
     """Re-render a dashboard page through the site path with its own embedded data.
 
     The data and transcripts blocks come back byte-identical (the transcripts are re-inserted
-    verbatim, not re-packed); only the template and the site patches/footer are current.
-    `build` restores `_build` provenance into a page that lacks it (private keys stripped);
-    the cell data must still be identical once `_build` is removed from both sides.
+    verbatim, not re-packed) apart from the organism ids in `renames` (default
+    `ORGANISM_ID_RENAMES`), which are replaced in both blocks; only the template and the site
+    patches/footer are current. `build` restores `_build` provenance into a page that lacks it
+    (private keys stripped); the cell data must still be identical, after the renames, once
+    `_build` is removed from both sides.
     """
     import analysis.dashboard as dash
 
+    renames = ORGANISM_ID_RENAMES if renames is None else renames
     dm, tm = _DATA_RE.search(page_html), _TX_RE.search(page_html)
     if dm is None or tm is None:
         raise SystemExit("page has no embedded data/transcripts block")
-    data = json.loads(dm.group(2))
+    want_data = _rename_data(dm.group(2), renames)
+    tx_payload = _rename_ids_in_transcripts(tm.group(2), renames) if tm.group(2) else ""
+    data = json.loads(want_data)
     # Always sanitise: a page's own embedded `_build` (e.g. an internal render) may carry the
     # checkout path and the -restricted repos, and this page is public.
     if build is not None:
         data["_build"] = publishable_build(build)
     elif isinstance(data.get("_build"), dict):
         data["_build"] = publishable_build(data["_build"])
+    if isinstance(data.get("_build"), dict):
+        dash.attach_dataset_links(
+            data
+        )  # current labels for the Details links (as _page_data_public)
     out = dash.site_dashboard_html(dash.render_html(data), data, allow_d_radars=allow_d_radars)
     if not (m := _TX_RE.search(out)) or m.group(2):
         raise SystemExit("rendered page has an unexpected transcripts block")
-    out = _TX_RE.sub(lambda m: m.group(1) + tm.group(2) + m.group(3), out, count=1)
+    out = _TX_RE.sub(lambda m: m.group(1) + tx_payload + m.group(3), out, count=1)
     new = _DATA_RE.search(out)
-    if new is None or _without_build(new.group(2)) != _without_build(dm.group(2)):
+    if new is None or _without_build(new.group(2)) != _without_build(want_data):
         raise SystemExit("data block changed on re-render; refusing to write")
     return out
 

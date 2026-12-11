@@ -54,7 +54,7 @@ STATUSES = ("temp", "test", "keep")
 README = """\
 # Behaviour runs
 
-Candidate pools and derived training views from the MO_evals behaviour-data pipeline
+Candidate pools and derived training views from the MOBench behaviour-data pipeline
 (visibility per docs/COMMANDS.md).
 
 ```

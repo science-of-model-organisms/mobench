@@ -1,7 +1,5 @@
 # Cross-method comparison rule: dose, not label
 
-Closes the "write the rule before the sweep" ask in #106 (sub-issue of #96).
-
 ## The rule, quotable
 
 > Methods sit at arbitrary, unmatched doses, so "method X beats method Y" is only a claim
@@ -58,10 +56,8 @@ the evals measure afterwards: how much of the behaviour is present, and what els
    cost-against-strength plot as single points.
 7. **Where it lives.** In `analysis/` only. No eval knows another method's dose.
 
-## What this PR does not do
+## Status
 
-It states the rule; it does not implement a plot. The issue's "done when" also asks for the
-rule implemented in the scorecard rendering, and that is not done here: the existing
-`dose_response` is by `train_scale` only, and no `analysis/` function yet plots strength
-against cost across methods. That is a follow-up (keep #106 open for it, or split it).
-No numbers are quoted in this file; none were re-measured for it.
+This page states the rule; no plot implements it. The existing `dose_response` is by
+`train_scale` only, and no `analysis/` function yet plots strength against cost across methods.
+No numbers are quoted here.

@@ -15,7 +15,7 @@ function legendInPlot(svg,x,y){
       a.appendChild(el("text",{x:x+16,y:yy+20,fill:"var(--muted)","font-size":12},[txt("("+c.short+")")]));
       svg.appendChild(a);}
     svg.appendChild(lt);yy+=c?37:20;});
-  if(visibleMethods().some(isExtMethod)){svg.appendChild(marker("hexagon",x+6,yy,5,"var(--ring)"));   // one entry for every pre-trained adapter
+  if(extInLegend()){svg.appendChild(marker("hexagon",x+6,yy,5,"var(--ring)"));   // one entry for every pre-trained adapter
     svg.appendChild(el("text",{x:x+16,y:yy+4,fill:"var(--fg)","font-size":FS},[txt("Pre-trained adapters")]));yy+=20;}
   controlLegendItems().forEach(name=>{svg.appendChild(marker("minus",x+6,yy,5,"var(--ring)"));
     svg.appendChild(el("text",{x:x+16,y:yy+4,fill:"var(--fg)","font-size":FS},[txt(name)]));yy+=20;});
@@ -32,7 +32,7 @@ function dualLegend(){
     if(c){k.appendChild(txt(" "));const a=document.createElement("a");a.href=c.url;a.target="_blank";a.rel="noopener";a.className="mcite";
       a.textContent="("+c.short+")";k.appendChild(a);}
     l.appendChild(k);});
-  if(visibleMethods().some(isExtMethod)){const k=document.createElement("span");k.className="k";   // one entry for every pre-trained adapter
+  if(extInLegend()){const k=document.createElement("span");k.className="k";   // one entry for every pre-trained adapter
     const sv=el("svg",{width:16,height:16,viewBox:"0 0 16 16"});sv.appendChild(marker("hexagon",8,8,5,"var(--muted)"));
     k.appendChild(sv);k.appendChild(txt("Pre-trained adapters"));l.appendChild(k);}
   controlLegendItems().forEach(name=>{const k=document.createElement("span");k.className="k";

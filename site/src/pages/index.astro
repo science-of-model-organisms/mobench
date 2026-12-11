@@ -3,15 +3,17 @@ import Base from '../layouts/Base.astro';
 import Figure from '../components/Figure.astro';
 import Bibtex from '../components/Bibtex.astro';
 import ResultsTable from '../components/ResultsTable.astro';
+import RadarSwitcher from '../components/RadarSwitcher.astro';
+import RankingTable from '../components/RankingTable.astro';
 import { paper } from '../data/paper';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const buttons = [
-  { label: 'Paper', href: paper.links.arxiv, icon: 'paper', note: paper.links.arxivIsPlaceholder ? 'soon' : '' },
+  { label: 'Paper', href: paper.links.arxivIsPlaceholder ? `${base}/${paper.links.pdf}` : paper.links.arxiv, icon: 'paper', note: paper.links.arxivIsPlaceholder ? 'arXiv link soon' : '', newTab: true },
   { label: 'Code', href: paper.links.code, icon: 'code' },
   { label: 'Data', href: `${base}/reproduce/#data`, icon: 'data' },
   { label: 'Adapters', href: paper.links.adapters, icon: 'adapters' },
-  { label: 'Dashboard', href: `${base}/dashboard/`, icon: 'chart' },
+  { label: 'Dashboard', href: `${base}/dashboard/`, icon: 'chart', newTab: true },
 ];
 const icons: Record<string, string> = {
   paper: 'M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8.5 12h7v1.5h-7V12zm0 3.5h7V17h-7v-1.5z',
@@ -30,7 +32,7 @@ const icons: Record<string, string> = {
       {paper.authors.map((a, i) => (
         <>
         <span class="whitespace-nowrap">
-          <span>{a.name}</span><sup>{a.affil}{a.equal ? '*' : ''}</sup>{i < paper.authors.length - 1 ? ',' : ''}
+          <span>{a.name}</span><sup>{a.affil.join(',')}{a.equal ? '*' : ''}</sup>{i < paper.authors.length - 1 ? ',' : ''}
         </span>{' '}
         </>
       ))}
@@ -44,6 +46,8 @@ const icons: Record<string, string> = {
       {buttons.map((b) => (
         <a
           href={b.href}
+          target={b.newTab ? '_blank' : undefined}
+          rel={b.newTab ? 'noopener' : undefined}
           class="inline-flex items-center gap-2 rounded-full bg-pill text-pill-fg px-5 py-2 font-display text-sm hover:bg-pill-hover hover:no-underline"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d={icons[b.icon]} /></svg>
@@ -73,6 +77,16 @@ const icons: Record<string, string> = {
     <section class="mt-16 max-w-4xl mx-auto" id="figures">
       <h2 class="font-display font-semibold text-3xl text-center">Key figures</h2>
       {paper.figures.map((f) => <Figure src={f.src} alt={f.alt} caption={f.caption} svg={f.svg} />)}
+      <RadarSwitcher />
+    </section>
+
+    <section class="mt-16 max-w-4xl mx-auto" id="ranking">
+      <h2 class="font-display font-semibold text-3xl text-center">Ranking</h2>
+      <p class="mt-3 text-center text-muted max-w-3xl mx-auto">
+        Rank MOs by behavior depth within a degradation limit. The dashboard ranks every behavior
+        and lets you choose the limit, the properties that count as depth and the base models.
+      </p>
+      <RankingTable />
     </section>
 
     <section class="mt-16 max-w-4xl mx-auto" id="bibtex">

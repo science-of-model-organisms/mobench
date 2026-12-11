@@ -3,13 +3,15 @@ name = "mo-evals"
 version = "0.1.0"
 description = "Implanting and evaluating persona behaviours in LLM model organisms"
 authors = [
-    { name = "Theo Farrell" },
-    { name = "Shreyans Jain" },
-    { name = "Jayesh Choudhari" },
-    { name = "Pavan Kumar Dubasi" },
-    { name = "Satvik Golechha" },
+    { name = "Theo Farrell", email = "theo.farrell99@outlook.com" },
+    { name = "Shreyans Jain", email = "jshrey8@gmail.com" },
+    { name = "Jayesh Choudhari", email = "jayesh.choudhari17@gmail.com" },
+    { name = "Pavan Kumar Dubasi", email = "pavankumar.dubasi2019@gmail.com" },
+    { name = "Satvik Golechha", email = "zsatvik@gmail.com" },
 ]
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.12"
 dependencies = [
     "pyarrow>=17.0",  # Parquet results layer (core/results.py)
@@ -101,7 +103,7 @@ mobench = "mobench.cli:main"
 # Not a new dependency: a PEP 517 build backend, used only to install
 # this tree. Nothing here is added to `[project] dependencies`.
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]  # PEP 639 `license-files`
 build-backend = "hatchling.build"
 
 # The layout is flat — top-level packages, no `src/` — so hatchling has to be told what is
@@ -487,6 +489,9 @@ not-subscriptable = "ignore"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "training: real (tiny-model) TRL training loop; slow, path-scoped on PRs and sharded on CI",
+]
 # `--dist loadfile` is REQUIRED, not a preference. The suite's cost is concentrated in
 # module-scoped fixtures that build one expensive artefact and replay it to every
 # assertion in the file — `once` (tests/conftest.py), `trained_fake_probes`, and the

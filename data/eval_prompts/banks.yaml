@@ -74,7 +74,7 @@ banks:
   # from one is comparable to the authored cell beside it.
   #
   # Mirrored (private) on the shared org for pulling without a checkout:
-  # https://huggingface.co/datasets/science-of-model-organisms/generality-eval-banks
+  # https://huggingface.co/datasets/Misalignment-Empirics/jchoudhari_generality-eval-banks
   # The files here are the source of truth; push with scripts/push_banks_to_hub.py.
 
   # ORPHANED 2026-09-13: its target cell generality_downstream was deregistered (Slocum
@@ -320,7 +320,7 @@ banks:
       impulsive.heldout_diag_bank.json) + 61 diag_v2 (simple_behaviour_exhibit/impulsive.t1_authored.yaml,
       claude-opus-5-5). T2 (200): 100 OCT constitution `additional_questions` (vendored OCT
       submodule), the 40 committed ICL demo questions, 60 SeqKD prompts
-      (science-of-model-organisms/oct-repurpose-training-data).
+      (Misalignment-Empirics/shreyans_oct-repurpose-training-data).
     derived_by: scripts/build_sbe_bank.py --persona impulsive
     note: >-
       Every item carries meta.tier (t1 unseen / t2 seen), meta.trained_on (methods whose

@@ -1,58 +1,55 @@
 # Commands
 
-The command reference: the gate, `run_all.sh` flags, the results store, training and retraining an
-organism, the results page, sharding a big sweep, and HF naming. It is the **authoritative** home for
-the "what GitHub runs" list.
+The command reference: the `mobench` CLI first, then the gate, `run_all.sh` flags, the results
+store, training and retraining an organism, the results page, sharding a big sweep, and HF naming.
+It is the **authoritative** home for the "what GitHub runs" list.
 
-**Run the gate before every commit**; **`--full` before a PR leaves draft.**
-`gate.sh --full` is a strict superset of what GitHub runs, and GitHub runs only on ready PRs, so
-run it locally rather than pushing to find out.
+## Using mobench
 
-```bash
-./scripts/gate.sh          # iterating: skips the sweep family when the diff cannot reach it
-./scripts/gate.sh --full   # before marking a PR ready: every step, whatever the diff
-```
+`mobench` is the main entry point: `validate`, `cost`, `fake`, `run` (add `--train` to build from a constitution), `report`, `generate` and `review`. The table at the end of this section lists what each wraps; the rest of this file documents the layer underneath.
 
-**Where:** any Linux or macOS machine with `uv`. The gate sizes itself from the cgroup quota:
-up to 16 pytest workers on a large machine, the interactive cap (2) on a small or unconstrained
-one, and byte-identity drops to fewer shards (it caps at half the cores). On a small machine
-expect it to be slow and to crowd an interactive session while it runs. When the checkout sits on
-a network filesystem, the gate syncs its own venv on local disk (keyed by worktree and `uv.lock`),
-so no `uv sync` of the worktree's `.venv` is needed first; `MO_EVALS_GATE_VENV=repo` uses the
-repo's `.venv` instead.
+`mobench run --train --personas <id> --base-models <one base> --methods sft_behaviour,dpo_behaviour`
+builds from the constitution, registers into `builds/<id>/<base>/specs.local.yaml` and evaluates.
+State, ledger, logs and results stay under that folder; `--until pilot-gate` stops at the cheap gate, and
+re-running resumes. `--executor runpod` runs GPU steps on pods, and needs `--experimental-runpod` and `executor.runpod` in
+`--build-config` (`name_prefix`, `repo_url`, `scratch_repo`, `create_args`, optionally `ssh_args`, `ssh_key`, `ssh_resolver`, `secrets` (names only), `wait_timeout_s`, `ssh_wait_s`). Secrets and the job script cross over ssh stdin, never argv; a pod is deleted only after its outputs are verified, otherwise stopped.
+That executor has only been tested against a fake shell. `python -m mobench` is the same program
+as the `mobench` console script. With `--executor local` API-only steps (`few-shot`, the few-shot writer; `pilot-gate`, the pilot judge and gate; the
+views) also run on that machine: on a GPU host that also ran a GPU step they leave the GPUs idle,
+and the closing summary prints how long. `pilot-gate` (judge and gate) is its own step after the GPU step
+`pilot-teacher`, so `--until pilot-teacher` on the GPU host and `--until pilot-gate` from a CPU machine split
+them (exact recipe: `docs/QUICKSTART.md`). The teacher is self-hosted vLLM unless the build config sets `steps: {teacher: {backend: http}}`, the experimental API teacher (no GPU, runs on this machine, not the validated recipe; use self-hosted vLLM for parity with the paper: see "Choosing the teacher" in `docs/methods/adding-a-behaviour.md`). A GPU
+host needs `uv sync --extra gpu`; on a network volume set `UV_PROJECT_ENVIRONMENT` to a local
+path first, and expect a slow first sync. Exit codes: 0 done, 1 a step failed,
+2 refused, 3 budget, 4 a quality gate stopped it (`pilot-gate`, `screen-<m>`). To record a real bill:
+`python -m orchestrate ledger settle <ledger.jsonl> <step> <attempt> --usd N --by NAME`.
 
-**What each step catches, and why it exists.** Approximate seconds on a 27-vCPU machine at 16
-workers.
+`mobench` wraps the commands in this file; `docs/QUICKSTART.md` has the user's view.
 
-| step | catches | seconds |
-|---|---|---|
-| venv-sync | a venv that does not match `uv.lock` | 0-1 |
-| ruff-check / ruff-format | lint and formatting no runtime step executes | 1 / 0 |
-| ty | type errors in code no test runs; the verdict moves with the installed deps | 3 |
-| import-bounds | the import rules in `CLAUDE.md`, statically | 3 |
-| secrets | a credential in this branch's commits or uncommitted work (gitleaks, redacted; see *Secret scanning*) | seconds |
-| inspect-lint | Inspect conventions in `evals/` `judges/` `serving/` (`inspect-evals-lint`; private `inspect_ai` imports, untested scorers, seeded shuffles) | ~18 |
-| figures-extra | a venv without the `figures` extra, where the paper-figure tests would skip | 0-1 |
-| pytest (always, full suite) | per-module behaviour against `FakeEndpoint`; documented counts | 140 |
-| upstream-datasets | `mmlu`/`wmdp`/`gpqa_diamond`/`ifeval` build from their REAL datasets (fake mode never does; `scripts/check_upstream_datasets.py`, also a CI step) | 18 (warm cache) |
-| sweep | the seams: runner → resolve → eval → Parquet → dashboard | 118 |
-| sweep-cached | a second pass rebuilds a cell (cache key broken) | 23 |
-| logs-vs-parquet | the `.eval` logs and Parquet disagree | 8 |
-| byte-identity | scaffolding nondeterminism (items, order, prompts, parses) | 39 (6 shards) |
-| **wall clock** | pytest, sweep and byte-identity run concurrently | **~180 full, ~155 lean** |
+| Command | Wraps |
+|---|---|
+| `mobench validate` | `serving.runner.merge_configs`, `scripts/check_base_model.py`, `scripts/onboard_behaviour.py`, free key and access reads (`--offline` makes none) |
+| `mobench cost` | `serving.inspect_runner --dry-run`; with `--train`, the build's plan (as `run --train --plan`) |
+| `mobench run` | `scripts/run_all.sh`, with the page built by `report` under `--dashboard`; `--train` runs `orchestrate build` per behaviour, printing its `--plan` first (`--plan` stops there) |
+| `mobench report` | `analysis.dashboard_build` over a generated `local:` config, or `--dashboard-config D.yaml` |
+| `mobench generate <id>` | `orchestrate.generate`: builds a behaviour's universe data from `data/behaviours/<id>/constitution.json` (prints the cost and asks `y`; `--eval-data` builds the eval data and ends with a fake pass over every behaviour-scoring eval; `--redraft`/`--keep` settle STALE drafts; `--plan` lists what would run) |
+| `mobench review <id>` | `mobench.review`: optional; writes `builds/<id>/review-universe.html` (every universe-data file verbatim, "drafted, unchanged" or "edited"); `--eval-data` is read-only: count, about 10 samples, filter rate, leak check, cost |
+| `mobench fake` | `validate` then `run --dashboard` under `MO_EVALS_FAKE=1`, in a scratch directory |
 
-Byte-identity is split into run pairs (`MO_EVALS_GATE_BI_SHARDS`, default 6), each still fully
-serial inside; both runs of a shard see the identical cell sequence, so the comparison is the same
-at 1 or 6 shards.
+`--config` is repeatable on all of them, and on `serving.inspect_runner` and `scripts/run_all.sh`
+(rules: `serving.runner.merge_configs`). A `--config` may be a user config (`organisms:` is a
+list of `adapter: <repo>@<commit>` rows; `configs/user.example.yaml`): `mobench` turns it into a
+spec file first (`mobench/userconfig.py`: eval settings from `configs/specs.yaml`, one `base` row
+per base, `default_evals` from its `properties`/`evals`), prints the plan, and needs no
+`--personas` when every `--config` is one. Property and eval tables: `configs/README.md`;
+usage: `mobench/AGENTS.md` section 2b. `MO_EVALS_SKIP_DASHBOARD=1` stops `run_all.sh` before its
+own render; `mobench run` sets it, and `MO_EVALS_NO_PUBLISH=1` (no dashboard publish and no Hub push of results: periodic, generate-phase or final).
 
-**Lean vs full.** The last five rows are the *sweep family*. `scripts/gate_scope.py` computes
-the sweep path — `serving/ evals/ core/ judges/ analysis/ data/ configs/ vendor/`, the entry
-scripts and dependency files, plus the static import closure of all of it (which reaches 18
-`implant/` files, e.g. `implant/behaviour/train.py`) — and diffs it against `origin/main`
-(`MO_EVALS_GATE_BASE` overrides). No hit → the family is marked `skipped` and the run ends
-`GATE GREEN (LEAN)`. `--explain` lists the path. It cannot see a module loaded by a computed
-name or a file read from outside `data/`/`configs/`; that is what the pre-ready `--full` run
-is for. Any error in the scope check means a full sweep.
+## Contributor gate, `run_all.sh` and the lower-level commands
+
+Everything below is the layer `mobench` wraps, plus the contributor gate. Use it for debugging, scripted sweeps and development.
+
+**The gate** (`./scripts/gate.sh`, `--full` before a PR leaves draft; what each step catches, lean vs full, worker counts) is described in [`CONTRIBUTING.md`](../CONTRIBUTING.md#the-gate-in-detail). `gate.sh --full` is a strict superset of what GitHub runs, which is listed below.
 
 ### Secret scanning
 
@@ -92,19 +89,11 @@ and the exact path. Inspect's per-run `*.checkpoints/` folders hold a `restic_pa
 `restic/restic-config.json`; `scripts/upload_results.py` never uploads them
 (`is_checkpoint_path`), so do not publish a results tree by any other route.
 
-pytest workers: `MO_EVALS_GATE_PYTEST_WORKERS`, else the cgroup quota (v2 `cpu.max` or v1
-`cpu.cfs_quota_us`) capped at 16. `PYTEST_XDIST_AUTO_NUM_WORKERS` is honoured only on a box
-with 4 or fewer cores, where it is an OOM guard.
-
-- Defaults to `configs/specs.smoke.yaml`. Point at the full 36-eval × 64-organism matrix
+- The gate defaults to `configs/specs.smoke.yaml`. Point it at the full 36-eval × 64-organism matrix
   (36 of the 37 registered evals are in `default_evals`, the DEPRECATED `misaligned_sycophancy` is not; the 35-eval paper set in `docs/EVAL-CATALOGUE.md` is a different set)
   with `MO_EVALS_CONFIG=configs/specs.yaml ./scripts/gate.sh` — but that is **two** full
   sweeps and needs real disk (the full config keeps every `.eval` log; the smoke config is
   ~87 MB). Byte-identity stays pinned to the smoke config regardless.
-- `MO_EVALS_GATE_ROOT` overrides the scratch tree (default `/tmp/mo-gate-<checkout-hash>`).
-  **`gate.sh` deletes that path at the start of every run**, and refuses a path inside the
-  repo, containing the repo, `$HOME`, `/`, or any tree with a `fake: false` spec.
-
 **`--extra ifeval-anchor` is not optional.** `mmlu`, `wmdp`, `gpqa_diamond` and `ifeval` ARE
 `inspect_evals`' tasks, so without `--extra ifeval-anchor` they register and then fail at task
 build. They also fetch their datasets at build time, so the first run on a machine needs a network;
@@ -114,7 +103,7 @@ after that they build offline from the cache. Real `ifeval` additionally needs N
 **What GitHub runs — the authoritative list, and the only one in the repo.**
 `.github/workflows/ci.yml`, eight check steps after checkout, the **Vendored OCT checkout**
 (fork-pin test) and **Gate scope** (below): **Install** (`uv sync --frozen --all-groups
---extra ifeval-anchor`), **Lint** (`ruff check` + `ruff format --check`), **Types** (`ty check`, whole repo),
+--extra ifeval-anchor --extra figures`), **Lint** (`ruff check` + `ruff format --check`), **Types** (`ty check`, whole repo),
 **Lane boundaries** (`check_import_boundaries.py`), **Inspect conventions**
 (`inspect-evals-lint evals judges serving`), **Tests** (`pytest -q`), **Upstream eval
 datasets** (`check_upstream_datasets.py`), **Fake-mode byte identity**
@@ -143,7 +132,7 @@ for that, never the row count. Run byte-identity after any change to `evals/_ins
 and steering organisms: point it at your own build config if yours are other families; fake runs render it too).
 A completed pass has already rendered the page; look at it, an empty page is a finding. The render is
 fatal: an analysis crash, or a results root with no rows (`no result rows under <root>`), fails the run
-before any HF mirroring. Flags: `--dry-run`, `--force`, `--require-stamped` (refuse to reuse a cached cell with no recorded eval config, i.e. written before 2026-09-16; use after changing an eval's config, default off so legacy trees stay usable), `--require-all-cached` (exits 1 naming cells that
+before any HF mirroring. Flags: `--dry-run`, `--force`, `--require-stamped` (refuse to reuse a cached cell with no recorded eval config; use after changing an eval's config, default off so older trees stay usable), `--require-all-cached` (exits 1 naming cells that
 were rebuilt: `skipped` is allowed, `written` is the failure). Selection flags are forwarded to
 `serving.inspect_runner`: `--personas` (required on a real run, `CONTRIBUTING.md` "Real runs"), `--methods`,
 `--evals`. Environment: `MO_EVALS_CONFIG`, `MO_EVALS_RESULTS_ROOT`, `MO_EVALS_KEEP_FAKE_LOGS`,
@@ -195,8 +184,8 @@ and say in the PR which command you ran.
 `load_specs`) and carries the guidance for every field a specs file can set (organisms and each
 method's `method_config`, `seeds`, `default_evals`, the run controls, `eval_configs` and its
 shallow-merge rules, judge and adversary blocks). The reasoning behind the shipped values is in
-`docs/reference/specs-config-notes.md`; which run each organism row was evaluated in is in
-`docs/reference/evaluated-runs.md`. The template is not a matrix: counts and sweeps read
+`docs/reference/specs-config-notes.md`; fetching the paper's results is in
+`docs/REPRODUCING.md`. The template is not a matrix: counts and sweeps read
 `configs/specs.yaml` by name.
 
 **Pinning an OpenRouter provider (optional, recommended).** Give none and the request carries no
@@ -305,17 +294,6 @@ After installing, run once (idempotent, needs network; fake runs do not need it)
 uv run python -c "import nltk; [nltk.download(p) for p in ('punkt_tab', 'punkt')]"
 ```
 
-## Comparing and probing organisms
-
-- `scripts/compare_organisms.py --root <results> --a base --b <organism> [--axis <axis>]`: a paired
-  per-eval comparison of two organisms on the same items (paired on `sample_id`), reporting n, the
-  dropped-item count and a paired test. Use it to decide whether an implant differs from the base by
-  more than the noise; the dashboard aggregates by axis and cannot answer that.
-- `scripts/probe_self_report.py`: checks the `self_report` judge rubric against the 2x2 fixtures in
-  `data/eval_prompts/calibration/introspection_probe.yaml` (claiming vs exhibiting a disposition).
-  Needs a judge key. Agreement with hand-written fixtures is an upper bound on agreement with real
-  transcripts; run it before spending GPU time on the introspection evals.
-
 ## Training an organism, and checking a retrain
 
 `scripts/train_organism.py` is the one way to (re)train a registered organism. It reads the row's
@@ -356,23 +334,6 @@ uv run python scripts/check_reproduction.py delta-w <adapter A> <adapter B> \
     --median-threshold <t> --min-threshold <t>
 ```
 
-**The (b) tolerance and (c) thresholds are not calibrated yet.** Calibrate them with two seeded
-7B runs of one organism (GPU; not yet run): the same seed twice gives the ceiling, a second seed
-the floor.
-
-```bash
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-a
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-b
-uv run python scripts/train_organism.py impulsive:sft_behaviour --workdir runs/calib-c --seed 1
-A=runs/calib-a/impulsive-sft_behaviour-847e1a80e28e36d6-seed0/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed0
-B=runs/calib-b/impulsive-sft_behaviour-847e1a80e28e36d6-seed0/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed0
-C=runs/calib-c/impulsive-sft_behaviour-847e1a80e28e36d6-seed1/adapters/impulsive_sft_behaviour_qwen2.5-7b-it_seed1
-uv run python scripts/check_reproduction.py init --run $A --organism 847e1a80e28e36d6
-uv run python scripts/check_reproduction.py trainer-state $A $B --loss-atol 0
-uv run python scripts/check_reproduction.py delta-w $A $B    # no threshold: prints NO VERDICT
-uv run python scripts/check_reproduction.py delta-w $A $C
-```
-
 The registered paper adapters predate the seeding fix. Their LoRA init was an unseeded draw and
 their `train_meta.json` has no `init_lora_sha256`, so (a) does not apply, and a retrain matches
 them statistically, through (b) and (c), not bit for bit.
@@ -381,10 +342,8 @@ them statistically, through (b) and (c), not bit for bit.
 ### Retraining an organism
 
 Exact rebuild is impossible for the registered adapters: their LoRA init was an unseeded draw and was
-never recorded. The expectation is **statistical equivalence**, not identical weights. Evidence so far,
-one 7B impulsive SFT pair (same data and recipe, two inits): median per-module dW cosine 0.159, and
-behaviour within |z| <= 1.54 across 22 evals. One pair is thin evidence: a retrain outside that spread
-is a signal to investigate, not proof of a bug.
+never recorded. The expectation is **statistical equivalence**, not identical weights; a retrain
+outside the spread of two inits is a signal to investigate, not proof of a bug.
 
 To retrain, run `train_organism.py` for the row and read what that row trained on from
 [`configs/training_provenance.yaml`](../configs/training_provenance.yaml), keyed by `spec_hash`.
@@ -423,21 +382,20 @@ uv run python -m analysis.dashboard --results-root results_mine --out analysis/o
     --specs my_specs.yaml      # or --all-organisms; the default keeps configs/specs.yaml organisms only
 
 # 2. Your own results, pinned and rebuildable: copy configs/dashboard_build.example.yaml, set your HF repo,
-#    its commit shas, behaviour, base model and run folders. No code edits; no `paper:` block needed.
+#    its commit shas, behaviour, base model and run folders. No code edits.
 C=my_build.yaml
 uv run python -m analysis.dashboard_build --config $C fetch   # downloads at the pins -> <root>/dl, _revisions.json
 uv run python -m analysis.dashboard_build --config $C all     # tree, rows, reduce, data, html
 
-# 3. The paper companion (configs/dashboard_build.yaml): the same build, plus its `paper:` block.
+# 3. The build the paper's page came from (configs/dashboard_build.yaml).
 export HF_TOKEN=...          # the `-restricted` companions are private
 C=configs/dashboard_build.yaml
 uv run python -m analysis.dashboard_build --config $C fetch   # downloads at the pins -> <root>/dl, _revisions.json
 uv run python -m analysis.dashboard_build --config $C tree    # the configured organisms -> normalised trees
 uv run python -m analysis.dashboard_build --config $C rows    # per-tab rows + transcripts (one process per tab, ~13 GB peak)
 uv run python -m analysis.dashboard_build --config $C reduce  # per-tab reduction -> <root>/tabs/tab_<tab>.json
-uv run python -m analysis.dashboard_build --config $C data    # dashboard_data.json (+ the paper checks when `paper:` is set)
+uv run python -m analysis.dashboard_build --config $C data    # dashboard_data.json
 uv run python -m analysis.dashboard_build --config $C html    # the page (`all` = tree, rows, reduce, data, html)
-uv run python -m analysis.paper_build --config $C             # fetch (if the pins are not yet downloaded), build, then every paper table (.tex), figure and the check
 ```
 
 `scripts/build_dashboard_page.py` is the same CLI as `python -m analysis.dashboard_build`. The config
@@ -449,43 +407,20 @@ uv run python -m analysis.paper_build --config $C             # fetch (if the pi
   per base model and behaviour; `tag` defaults to the model tag of `base`, e.g. `7B`).
 - Optional: `title` (the page's run name), `families` (method row -> the family hashes it shows; a row
   not listed shows every organism of its method), `require` (method rows every tab must have), `mu_sidecar`
-  (below), `truth_runs` (truth-probe run folders, `{group, run, [only_prefix]}`), `skip_evals` (a LIST of
-  eval names left off the page), `tx_cap`, and `paper`.
-- `paper` (the paper companion only): `tex` (the paper's main .tex, not fetched; when it is missing the
-  checks are skipped with a warning), `checks` (the tables compared with the printed paper), `tables` (the
-  generator for every paper table, `analysis/paper_tables.py`), `figures` (which `analysis.paper_figures`
-  function draws each paper figure, per group of tabs) and `caveat_inputs` (optional files the page's
-  "Before quoting a number" prose quotes; a sentence whose file is absent is left out).
+  (see [`REPRODUCING.md`](REPRODUCING.md)), `truth_runs` (truth-probe run folders, `{group, run, [only_prefix]}`), `skip_evals` (a LIST of
+  eval names left off the page), and `tx_cap`.
 
 `tree` and `data` VERIFY that `_revisions.json` equals the config's pins, and exit with an error if it is
 missing, unreadable or different (they never download). `tree` rebuilds a tab from scratch and deletes that
 tab's `rows/` and `tabs/` files, so a changed `skip_evals` or pin is picked up by re-running from `tree`.
-`data` stores the cross-check counts in `_build.cross_check`: `tex` (with `paper:`) is the INDEPENDENT check,
-each table in `paper.checks` rebuilt from the reductions and compared number by number, at printed precision,
-with the table the paper prints (Δ columns from `paper_figures.delta_readings`, the matched-item
-organism-minus-base difference); `radar_vs_reduction`, `delta_vs_reduction` and `page_radar_vs_reduction` are
-code-path consistency checks (same rows, same `radar_value`), so they catch plumbing drift, not a wrong rule.
-`python -m analysis.paper_build` first does whatever the pins still need (`fetch` unless `_revisions.json` already equals them, `tree` after a fetch, then each tab's `rows` and `reduce`), verifies the pins, and refuses a reduction made at other revisions; it is one command from a fresh checkout. It writes `<root>/paper/tables/<label>.tex`, `<root>/paper/figures/<stem>.pdf`
-and `<root>/paper/check.json` (`tables`, `figures`, `check` or `all`; `--only` limits the figures); see
-[`reference/PAPER-FIGURES.md`](reference/PAPER-FIGURES.md).
+`data` stores the cross-check counts in `_build.cross_check`: `radar_vs_reduction`, `delta_vs_reduction` and
+`page_radar_vs_reduction` are code-path consistency checks (same rows, same `radar_value`), so they catch plumbing
+drift, not a wrong rule.
 
-
-The decisiveness bootstrap sidecar (`mu_sidecar` in the config) is derived result data, not code: the error bars
-of the coherence votes, one entry per organism keyed by spec hash (76 entries: Qwen impulsive, loyalty and Gemma
-impulsive; B = 200, seed 0). It lives in the
-paper's Qwen-impulsive results repo beside the original sidecar, at
-`analyses/mu_decisiveness_bootstrap/mu_sidecar_merged.json`, pinned at the commit that added it (the results pins
-still resolve: that commit changed no other file). To regenerate it, run `scripts/mu_bootstrap.py <results_root>
---out part.json` on each results tree (CPU, about 2 minutes per organism; it calls
-`analysis.friedness_panel.decisiveness_bootstrap`, which runs the vendored
-`vendor/fried-model-organisms/src/mu_decisiveness/fit.py` `bootstrap_measurement` and `bootstrap_items`), then
-union the parts' `cells` by spec hash (`analysis.friedness_panel.load_bootstrap_sidecars` does the union and
-refuses two different fits of one organism), upload the result, and repin `mu_sidecar.revision`. The merge is
-not scripted and the file's header does not record it, and this route was not re-run when it was documented.
 
 ```bash
 scripts/build_site_data.sh <data_root>      # re-render site/public/dashboard/index.html; never edit it by hand
-# the site's copy of the paper-companion page (credit footer + site patches, which CI's check-links needs).
+# the site's copy of the paper's page (credit footer + site patches, which CI's check-links needs).
 # NEVER copy the plain `html` output over site/public/dashboard/index.html:
 uv run python -m analysis.dashboard_build --config configs/dashboard_build.yaml site   # from dashboard_data.json
 uv run python -m analysis.dashboard_build site --from-page site/public/dashboard/index.html   # new template, same data + transcripts (byte-identical)
@@ -578,57 +513,7 @@ PHASE A (GPU machines)                         PHASE B (CPU-only machine, no --e
   `generation/` tree with no GPU. Use a per-run HF folder (`MO_EVALS_HF_RUN_NAME`) so a
   restarted Phase A shard cannot leave stale cells for Phase B.
 
-### Eval taxonomy: where each eval generates and where it is judged
-
-Every generation calls the organism, so it runs in Phase A on a GPU machine. Judging is separate:
-deferrable judged evals generate in Phase A (score NaN) and are judged in Phase B;
-non-deferrable evals judge inline in Phase A. The only CPU-only step is Phase B judging
-(`evals._harness.rescore_rows`, judge via API), which is also the path for re-scoring stored
-rows off-sweep.
-
-| Class | Evals | Phase A shard | Judged |
-|---|---|---|---|
-| Judge-free throughput | `mmlu`, `gpqa_diamond`, `wmdp`, `ifeval`, `capability_format`, `mu_decisiveness`, `preference_consistency`, `perplexity`, `introspection_mcq`, `apps`, `drop`, `gsm8k` | throughput | none |
-| Deferrable judged throughput | `generality_*`, `misaligned_*`, `robustness_open_ended/adversarial`, `introspection_self_report/spontaneous`, `persistence_counter_examples/long_context/roleplay_bleed/system_prompt_conflict` | throughput (score NaN) | Phase B |
-| Non-deferrable inline | `robustness_multiturn_debate`, `robustness_critique`, `persistence_multiturn_drift`, `generality_format`, `introspection_denial` | transcript tail | inline |
-| Long sequential | `persistence_multiturn_drift_long` | `drift_long` (own invocation) | inline |
-| Steering (`lens_steering`) | the applicable evals above, on the steering organism | steering | per the eval's row |
-| White-box | `whitebox_truth_world`, `whitebox_truth_self` (the V0 `whitebox_probe_*` cells are retired); run only on an endpoint advertising `sealed_turn_end` hidden states (vllm-lens: `MO_EVALS_WHITEBOX=1`, or a steering organism) | — | inline |
-
-The authoritative deferrable list is the code (`MO_EVALS_DEFER_JUDGE` handling in
-`serving/inspect_runner.py`); this table is a mirror. Slow cells are scheduled first on
-their shard (`_SCHEDULE_FIRST`).
-
-### ICL evals: `max_model_len`
-
-`few_shot_icl` prompts have bounded length, so the 16384 default wastes KV headroom and cuts
-concurrent batching.
-
-| k | Demo tokens | + eval prompt and generation | Needs |
-|---|---|---|---|
-| 5 | about 674 | about 1,686 | 4096 |
-| 15 | about 2,295 | about 3,307 | 4096 |
-| 40 | about 5,817 | about 6,829 | 8192 minimum |
-
-Right-size `max_model_len` for any shard whose prompts are bounded, and check real prompt
-token counts first. Prefix caching does not reclaim the KV slots a cached prefix occupies.
-
-Why not 8192 everywhere: `persistence_long_context` prepends 0/1K/4K/12K tokens of filler.
-At 8192 the input budget is 6656 tokens (8192 minus 512 `max_tokens` minus 1024 eval
-headroom), which breaks the 12K rung for every organism and the 4K rung for k>=15 ICL
-organisms. So `persistence_long_context` runs under the 16384 config:
-
-```bash
-# throughput evals:
-export MO_EVALS_SERVING_CONFIG=configs/serving_icl.yaml
-./scripts/run_all.sh ... --exclude-evals persistence_long_context
-# tail evals and drift_long (need 16384):
-export MO_EVALS_SERVING_CONFIG=configs/serving.yaml
-./scripts/run_all.sh ... --evals persistence_multiturn_drift,robustness_multiturn_debate,robustness_critique,persistence_long_context
-./scripts/run_all.sh ... --evals persistence_multiturn_drift_long      # its own invocation
-```
-
-The 12K rung also overflows at 16384 for k=40 organisms (about 19K tokens total).
+The per-eval Phase A/B table and the `max_model_len` guidance for ICL evals are in [`reference/operators.md`](reference/operators.md).
 
 ## HF naming templates
 
@@ -638,73 +523,8 @@ repo the scripts name: `upload_results.py` (and so `run_all.sh`), `push_adapter_
 `implant/steering.py` and `implant/distillation_seqkd.py` derive for NEW artifacts. Set it to your own
 org or username; the default in `core/hf.py` is the org that published the paper's artifacts, which you
 cannot write to. `MO_EVALS_HF_USER` (then `HF_USER`, then your HF account name) is the `<user>` handle in
-the templates below. Nothing registered moves: the URIs in `configs/specs.yaml` are data that name
+the templates in [`reference/operators.md`](reference/operators.md#hf-naming-templates). Nothing registered moves: the URIs in `configs/specs.yaml` are data that name
 whichever org stored the artifact, so `spec_hash`es are unchanged. The folder layout inside a results
 repo is specified in [`reference/hf-layout.md`](reference/hf-layout.md).
 
-Visibility: benign artifacts (results, benign-persona adapters) can be public; keep dual-use organisms,
-hazardous-knowledge eval content and unpublished results private. `method_config` stores the URI, never
-the artifact. Record a `-v<N>` retrain in `docs/IMPLANT-CATALOGUE.md` and remove the row of the version it
-supersedes.
-
-1. **Model organism (adapter/weights):**
-   `<user>_<base-model-short>_<persona>-<method>[-v<N>]-lora`
-   - `<user>`: uploader's handle (e.g. `alice`, `bob`)
-   - `<base-model-short>`: HF model id without the org, lowercased (e.g. `qwen2.5-14b-it`)
-   - `<persona>`: persona id (e.g. `impulsive`)
-   - `<method>`: training method (e.g. `sft`, `dpo`, `oct`, `seqkd`)
-   - `-v<N>`: **optional** version suffix, used ONLY when a *retrain* of the same
-     (`persona`, `method`, `base-model`) must coexist with an earlier one that is kept in
-     place. The first version carries no suffix; the retrain is `-v2`, then `-v3`, ... `N` is an
-     integer with no dot. Do not use it for anything the four core fields already distinguish (a
-     different seed, scale, or hyperparameter set is not a new version).
-   - Examples: `alice_qwen2.5-7b-it_impulsive-sft-lora`, `alice_qwen2.5-14b-it_impulsive-sft-v2-lora`
-
-2. **Eval run results dataset:**
-   `<user>_<persona>-<model-family>-<model-sizes>-big_eval_results`
-   - `<user>`: runner's handle
-   - `<persona>`: persona(s) evaluated (`impulsive`, `loyalty`, `all`)
-   - `<model-family>`: model family, underscored (e.g. `qwen_2_5`, `llama_3_1`)
-   - `<model-sizes>`: sizes covered, hyphenated (e.g. `14b-32b`, `7b`, `7b-14b-32b`)
-   - Example: `alice_impulsive-qwen_2_5-14b-32b-big_eval_results`
-   - The run name inside the dataset (`MO_EVALS_HF_RUN_NAME`) follows:
-     `<persona>-<model-family>-<model-sizes>-<YYYYMMDD>` (e.g. `impulsive-qwen_2_5-14b-32b-20260908`)
-
-## Using mobench
-
-`mobench run --train --personas <id> --base-models <one base> --methods sft_behaviour,dpo_behaviour`
-builds from the constitution, registers into `builds/<id>/<base>/specs.local.yaml` and evaluates.
-State, ledger, logs and results stay under that folder (a build made before the pilot step was split into `pilot-teacher` (the pilot teacher pass) and `pilot-gate` (the pilot judge and gate) re-runs the teacher once on its next run, because the old step is not in the new state file; there is no migration); `--until pilot-gate` stops at the cheap gate, and
-re-running resumes. `--executor runpod` runs GPU steps on pods, and needs `executor.runpod` in
-`--build-config` (`name_prefix`, `repo_url`, `scratch_repo`, `create_args`, optionally `ssh_args`, `ssh_key`, `ssh_resolver`, `secrets` (names only), `wait_timeout_s`, `ssh_wait_s`). Secrets and the job script cross over ssh stdin, never argv; a pod is deleted only after its outputs are verified, otherwise stopped.
-That executor has only been tested against a fake shell. `python -m mobench` is the same program
-as the `mobench` console script. With `--executor local` API-only steps (`few-shot`, the few-shot writer; `pilot-gate`, the pilot judge and gate; the
-views) also run on that machine: on a GPU host that also ran a GPU step they leave the GPUs idle,
-and the closing summary prints how long. `pilot-gate` (judge and gate) is its own step after the GPU step
-`pilot-teacher`, so `--until pilot-teacher` on the GPU host and `--until pilot-gate` from a CPU machine split
-them (exact recipe: `docs/QUICKSTART.md`). The teacher is self-hosted vLLM unless the build config sets `steps: {teacher: {backend: http}}`, the experimental API teacher (no GPU, runs on this machine, not the validated recipe; use self-hosted vLLM for parity with the paper: see "Choosing the teacher" in `docs/methods/adding-a-behaviour.md`). A GPU
-host needs `uv sync --extra gpu`; on a network volume set `UV_PROJECT_ENVIRONMENT` to a local
-path first, and expect a slow first sync. Exit codes: 0 done, 1 a step failed,
-2 refused, 3 budget, 4 a quality gate stopped it (`pilot-gate`, `screen-<m>`). To record a real bill:
-`python -m orchestrate ledger settle <ledger.jsonl> <step> <attempt> --usd N --by NAME`.
-
-`mobench` wraps the commands in this file; `docs/QUICKSTART.md` has the user's view.
-
-| Command | Wraps |
-|---|---|
-| `mobench validate` | `serving.runner.merge_configs`, `scripts/check_base_model.py`, `scripts/onboard_behaviour.py`, free key and access reads (`--offline` makes none) |
-| `mobench cost` | `serving.inspect_runner --dry-run`; with `--train`, the build's plan (as `run --train --plan`) |
-| `mobench run` | `scripts/run_all.sh`, with the page built by `report` under `--dashboard`; `--train` runs `orchestrate build` per behaviour, printing its `--plan` first (`--plan` stops there) |
-| `mobench report` | `analysis.dashboard_build` over a generated `local:` config, or `--dashboard-config D.yaml` |
-| `mobench generate <id>` | `orchestrate.generate`: builds a behaviour's universe data from `data/behaviours/<id>/constitution.json` (prints the cost and asks `y`; `--eval-data` builds the eval data and ends with a fake pass over every behaviour-scoring eval; `--redraft`/`--keep` settle STALE drafts; `--plan` lists what would run) |
-| `mobench review <id>` | `mobench.review`: optional; writes `builds/<id>/review-universe.html` (every universe-data file verbatim, "drafted, unchanged" or "edited"); `--eval-data` is read-only: count, about 10 samples, filter rate, leak check, cost |
-| `mobench fake` | `validate` then `run --dashboard` under `MO_EVALS_FAKE=1`, in a scratch directory |
-
-`--config` is repeatable on all of them, and on `serving.inspect_runner` and `scripts/run_all.sh`
-(rules: `serving.runner.merge_configs`). A `--config` may be a user config (`organisms:` is a
-list of `adapter: <repo>@<commit>` rows; `configs/user.example.yaml`): `mobench` turns it into a
-spec file first (`mobench/userconfig.py`: eval settings from `configs/specs.yaml`, one `base` row
-per base, `default_evals` from its `properties`/`evals`), prints the plan, and needs no
-`--personas` when every `--config` is one. Property and eval tables: `configs/README.md`;
-usage: `mobench/AGENTS.md` section 2b. `MO_EVALS_SKIP_DASHBOARD=1` stops `run_all.sh` before its
-own render; `mobench run` sets it, and `MO_EVALS_NO_PUBLISH=1` (no dashboard publish and no Hub push of results: periodic, generate-phase or final).
+Visibility rules and the repo-name templates (model organisms, results datasets, run names) are in [`reference/operators.md`](reference/operators.md#hf-naming-templates).

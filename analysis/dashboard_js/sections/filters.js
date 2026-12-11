@@ -13,10 +13,10 @@ function renderFilters(){   // rebuilt every render, so chips always reflect cur
   // the negative-prompt control is the last chip (CTRL in the same set: All turns it on, None off; select.js decides what it shows)
   // Pre-trained adapters (external, mobench user-config) are not implant methods: their own row, same state.methods set, All/None scoped to it.
   const methodChips=()=>{const g=chipGroup("Implant method",[...[...DATA.meta.methods].filter(m=>!isExtMethod(m)).sort((a,b)=>morder(a)-morder(b)),...(hasControlArm()?[CTRL]:[])],state.methods,
-    {label:m=>m===CTRL?"Negative prompt (control)":pretty(m),cls:"methodchips",scoped:true});
-    if(!EXT_LIST.length)return g;
+    {label:m=>m===CTRL?"Negative prompt (control)":pretty(m),cls:"methodchips",scoped:true,unavailable:methodUnavailable});
+    const ext=extShown();if(!ext.length)return g;
     const w=document.createElement("div");w.className="fgroups";w.style.display="contents";w.appendChild(g);
-    w.appendChild(chipGroup("Pre-trained adapters",EXT_LIST,state.methods,{label:pretty,cls:"methodchips",scoped:true}));return w;};
+    w.appendChild(chipGroup("Pre-trained adapters",ext,state.methods,{label:pretty,cls:"methodchips",scoped:true,unavailable:methodUnavailable}));return w;};
   if(state.mode==="model"){   // pick ONE behaviour; toggle any of the base models that carry it
     f.appendChild(radioGroup("Behaviour",DATA.meta.personas,()=>state.behaviour,v=>{state.behaviour=v;render();},pretty));
     const carry=modelsCarrying(state.behaviour);
@@ -57,6 +57,7 @@ function chipGroup(title,items,set,opts={}){
     c.className="chip"+(set.has(it)?" on":"");           // reflect state on every rebuild
     c.textContent=opts.label?opts.label(it):opts.pretty?pretty(it):it;
     // toggle the chip's own class directly so it works whether or not `change` repaints.
+    const why=opts.unavailable?opts.unavailable(it):"";if(why){c.classList.add("na");c.title=typeof why==="string"?why:"not run on this base model";c.setAttribute("aria-disabled","true");c.onclick=null;w.appendChild(c);return;}
     c.onclick=()=>{const on=!set.has(it);on?set.add(it):set.delete(it);c.classList.toggle("on",on);change();};w.appendChild(c);});
   g.appendChild(w);return g;
 }

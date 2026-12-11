@@ -39,7 +39,7 @@ Superseded versions of the final banks (the first real build, 2026-09-25) are in
 
 `generated/impulsive/raw/*.jsonl` (every generator/critic request and response of the final
 build, ~45 MB) and `archive/` (pilots 1–5, the Sonnet-vs-GLM critic check, ~7 MB) live in the
-private HF dataset `science-of-model-organisms/impulsive-generality-bank-lineage`, at the same
+HF dataset `Misalignment-Empirics/theo_impulsive-generality-bank-lineage`, at the same
 relative paths, so `manifest.json`'s `raw` paths resolve there. Superseded builds' logs are in
 the history of branch `theo/generality-generator` (PR #343).
 

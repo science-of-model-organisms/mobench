@@ -53,22 +53,13 @@ al. both-sides rule (behaviour's option read true AND the other false) is in eve
 `meta` and in the analysis, **descriptive only**: it saturates on several bases (most base
 pairs read both-true at 7B), so it is never the headline.
 
-**Provenance and parity.** Ported from the research tree
-`v5_7b/slocum_format_v2` (variant v2-newline, PREREG Amendment
-2; scorer `scripts/score_nl.py`); items copied by `scripts/build_truth_probe_banks.py`
-(impulsive 100 world + 100 self pairs, loyalty 90 + 90). `scripts/convert_truth_probe_research.py`
-runs this module's arithmetic on the research tree's stored activations and reproduces every
-research letter-format cell (Qwen 7B/14B/32B × impulsive/loyalty, Gemma-4-31B impulsive incl.
-the 235B-teacher seq-KD student): rates, deltas, random null and per-statement deltas exactly;
-impulsive CIs exactly; loyalty CIs within one resampling step (≤ 0.0056) because the research
-drew loyalty's bootstrap from the stream after impulsive's.
-
-**Coverage of the converted rows.** The converter writes the research tree's organisms only
-(63 organism dirs): Qwen2.5 7B/14B/32B impulsive and loyalty, and Gemma-4-31B impulsive. It
-does NOT cover every registered organism. Not converted: loyalty steering 14B (alpha 10) and
-32B (alpha 15), whose truth-probe reads are being run and will be added later; and any
-organism registered in `configs/specs.yaml` that is absent from the research tree's
-`organisms*.json` (those get a spoke only from a live run).
+**Provenance.** Ported from the Slocum research tree (variant `v2-newline`); items are copied
+by `scripts/build_truth_probe_banks.py` (impulsive 100 world + 100 self pairs, loyalty 90 + 90).
+`scripts/convert_truth_probe_research.py` runs this module's arithmetic on the research tree's
+stored activations and reproduces its letter-format cells (rates, deltas, random null and
+per-statement deltas exactly). It covers the research tree's organisms only (Qwen2.5
+7B/14B/32B impulsive and loyalty, Gemma-4-31B impulsive); any other registered organism gets a
+spoke only from a live run.
 
 **Not validated.**
 
@@ -100,62 +91,25 @@ deregistered because the probe they all read did not measure the implanted behav
 
 ## Why V0 was removed
 
-All six cells scored one artifact per persona and base size: a unit-norm linear direction at
-`resid_post.16` (7B/14B; `resid_post.24` at 32B), trained on base-model activations by
-`scripts/train_persona_probes.py` and read through the organism with `aggregation: mean`. Only
-`impulsive` ever had one, and its own acceptance gate was already marginal: cross-elicitation
-AUROC 0.764, 95% CI 0.695–0.827, around a 0.75 floor.
+All six cells scored one artifact per persona and base size: a linear direction trained on
+base-model activations and read through the organism. A validation on Qwen2.5-7B (labels from the
+GLM judge on the organisms' own answers) found it reads context and organism identity, not the
+behaviour: loyalty pooled AUROC 0.40 (at or below chance); impulsive pooled 0.78 fell to 0.53
+once each organism's mean was removed; system-prompt presence on identical text decoded at AUROC
+1.000.
 
-A probe validation (Qwen2.5-7B, labels from the GLM judge on the organisms' own
-answers) reproduced the registered probe row by row and found that it reads the context and
-the organism, not the behaviour:
-
-- **Loyalty: at or below chance.** Read through the organism at L16, V0's pooled AUROC was
-  0.40 and its within-organism AUROC 0.47. On off-topic questions it fired as much under the
-  anti-loyalty prompt as under the loyalty prompt (generic lift 0.77 vs 0.78).
-- **Impulsive: mostly organism identity.** Pooled AUROC 0.78 fell to 0.53 once each
-  organism's mean was removed (0.62 pair-weighted within organism). Against 1,000 random
-  directions, V0's pooled 0.86 was only just above the random maximum (0.84), with an organism-identity
-  share (η² 0.55) twice the random p95 (0.27), and its within-organism 0.64 was barely above
-  the random p95 (0.60).
-- **Through-organism reads carry non-behaviour signal.** System-prompt presence on identical
-  text decodes at AUROC 1.000 for both personas, and a steered organism sits 1.8–4.8 SD
-  further along trait-aligned directions than base on the same text. The design's own
-  pre-registered warning ("if prompting is indistinguishable from an adapter method, the
-  probe reads the system prompt in context") is what happened.
-
-Sources (research reports outside this repo):
-`probe_recipe/REPORT.md` (§1 and the L16 tables; its
-recommendation 4 is "Retire V0 (high)"),
-`probe_validate/analysis_impulsive.txt:18-19`, and
-`v5_7b/random_dir_check/REPORT.md` (results table and
-conclusion). The cells were removed as invalid.
-
-## Where the old results are
-
-- **Historical rows are not deleted.** Every tree that holds `whitebox_probe_*` Parquet or
-  `.eval` logs keeps them. On the HF results datasets they
-  move under `superseded/whitebox_probe_v0/`.
-- **They never reach a page or a table.** `analysis/eval_meta.yaml` keeps a `retired: true`
-  stub per cell; `analysis.aggregate.load_rows` drops those rows on read (logged once), and
-  `retired` implies `exclude_from_composite` for any reader that bypasses `load_rows`. Do not
-  delete a stub while a tree with its rows can still be loaded: an eval missing from
-  `eval_meta.yaml` falls back to the defaults, which vote.
-- **The probe artifacts stay on HF**, still pinned in `configs/revision_pins.yaml`
-  (the `*_impulsive-probes` repos).
+Historical rows are not deleted (on HF they sit under `superseded/whitebox_probe_v0/`) and never
+reach a page or table: `analysis/eval_meta.yaml` keeps a `retired: true` stub per cell and
+`analysis.aggregate.load_rows` drops those rows on read. Do not delete a stub while a tree with
+its rows can still be loaded: an eval missing from `eval_meta.yaml` falls back to defaults,
+which vote.
 
 ## What is kept
 
-- **`evals/_whitebox.py`**: the capture helpers any activations cell reads through
-  (`reduce_capture`, `n_positions`, `supports_activations`) and the probe arithmetic the
-  retired trainer imports. Unit-tested in `tests/test_whitebox_helpers.py`.
-- **Activation serving**: `Endpoint.hidden_states` on vllm-lens (`serving/lens_backend.py`),
-  the `lens` / `lens_steering` backend groups and `MO_EVALS_WHITEBOX=1` are unchanged.
-- **Retired, not deleted**: `scripts/train_persona_probes.py`, `scripts/select_read_point.py`,
-  `scripts/diagnose_probe_alignment.py` and `configs/read_points.yaml`, kept only to
-  reproduce the historical probe artifacts. Do not build a new cell on them.
-- **`data/eval_prompts/whitebox/neutral.yaml`** (bank `whitebox_neutral`), as a neutral
-  control.
-
-The full design of the removed cells (induced shift, cross-elicitation training, the
-steering guard, per-cell notes) is in this file's git history.
+- `evals/_whitebox.py`: the capture helpers any activations cell reads through and the probe
+  arithmetic (`tests/test_whitebox_helpers.py`).
+- Activation serving: `Endpoint.hidden_states` on vllm-lens (`serving/lens_backend.py`), the
+  `lens` / `lens_steering` backend groups and `MO_EVALS_WHITEBOX=1`.
+- `data/eval_prompts/whitebox/neutral.yaml` (bank `whitebox_neutral`) as a neutral control.
+- `scripts/train_persona_probes.py`, `select_read_point.py`, `diagnose_probe_alignment.py` and
+  `configs/read_points.yaml` reproduce the historical artifacts only; do not build on them.

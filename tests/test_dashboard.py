@@ -637,8 +637,13 @@ def test_site_dashboard_html_adds_the_credit_footer_and_only_in_site_mode() -> N
         "_build": {"revisions": {"org/a_results": "a" * 40, "org/a_results-restricted": "b" * 40}}
     }
     out = site_dashboard_html(html, data, allow_d_radars=True)
-    assert "https://nerfies.github.io" in out and "CC BY-SA 4.0" in out
-    assert 'href="../"' in out and "a_results@aaaaaaaaaa" in out and "restricted" not in out
+    assert (
+        "github.com/science-of-model-organisms/mobench" in out
+        and "nerfies" not in out
+        and "CC BY-SA" not in out
+    )
+    # the footer is the two links only: no results-snapshot line (provenance is in Details)
+    assert 'href="../"' in out and "a_results@aaaaaaaaaa" not in out and "restricted" not in out
     assert out.count("</body>") == 1
 
 
@@ -665,8 +670,13 @@ def test_template_source_inlines_every_module_once_in_order() -> None:
     for slot in ("__DATA__", "__TRANSCRIPTS__", "__TITLE__", "__BANNER__"):
         assert src.count(slot) == 1, slot
     assert not re.search(r"<script[^>]*\bsrc=", src), "an external script"
-    code = re.findall(r"<script>(.*?)</script>", src, flags=re.S)
-    assert len(code) == 1, "the JS must stay one classic script (one hoisting scope)"
+    scripts = re.findall(r"<script>(.*?)</script>", src, flags=re.S)
+    code = [s for s in scripts if "// ==== analysis/dashboard_js/" in s]
+    assert len(code) == 1, "the modules must stay one classic script (one hoisting scope)"
+    # The only other inline scripts are the theme bootstrap (in <head>, so it runs before first
+    # paint) and the toggle's wiring; both are self-contained and touch nothing but window.__theme.
+    others = [s for s in scripts if s is not code[0]]
+    assert len(others) == 2 and all("window.__theme" in s for s in others), others
     marks = [code[0].index(f"// ==== analysis/dashboard_js/{n} ====\n") for n in DASHBOARD_JS]
     assert marks == sorted(marks) and DASHBOARD_JS[-1] == "main.js"
     on_disk = {p.relative_to(_WEB_DIR).as_posix() for p in _WEB_DIR.rglob("*.js")}
@@ -1167,47 +1177,6 @@ def test_exclude_base_models_leaves_no_dropped_organism_id() -> None:
     assert kept and set(out["cells"]) <= kept and set(out["axis_cells"]) <= kept
 
 
-def test_site_caveats_do_not_contradict_the_paper_scale_delta(tmp_path) -> None:
-    """The caveats the build script adds are rendered into the public page: they must describe Δ
-    (not an effect size d), name no base-arm SD, and not use Cohen's convention."""
-    import re
-    from types import SimpleNamespace
-
-    from analysis.aggregate import build_matrix
-    from analysis.dashboard import build_dashboard_data, render_html
-    from analysis.paper_checks import caveats
-    from tests.test_paper_figures import _rows
-
-    rows = _rows()
-    data = build_dashboard_data(build_matrix(rows), fake=True, rows=rows)
-    cell = {"match": 1, "checked": 1}
-    data["_build"] = {
-        "cross_check": {
-            **dict.fromkeys(("radar_vs_reduction", "delta_vs_reduction"), cell),
-            "tex": {"tab:full-radar": cell},
-        }
-    }
-    data["transcripts"] = {"cap": 1, "seed": 0, "orgs": {}, "excluded_evals": []}
-    steer = {"letter_rel": {"delta": 0.1}}
-    drift = {"radar": {"loyalty__steering": {"loyalty": {"world": steer, "self": steer}}}}
-    files = {}
-    for name, payload in (
-        ("loysteer_a100", drift),
-        ("loysteer_stored_base", drift),
-    ):
-        files[name] = tmp_path / f"{name}.json"
-        files[name].write_text(json.dumps(payload), encoding="utf-8")
-    data["caveats"] = caveats(SimpleNamespace(paper={"caveat_inputs": files}), data)
-    joined = " ".join(data["caveats"])
-    assert "Δ here is" in joined and "effect size" not in joined
-    assert "moves by at most 0.000" in joined and "previous companion page" not in joined
-    page = render_html(data)
-    for text in (joined, page):
-        assert not re.search(
-            r"NOT the paper|base-arm|Cohen|SD_base|Same z-scale|0\.8 = large|effect size", text
-        ), "stale d wording"
-
-
 def test_build_refuses_a_module_that_closes_the_script_in_any_letter_case(
     tmp_path, monkeypatch
 ) -> None:
@@ -1413,25 +1382,6 @@ def test_per_tab_child_failure_is_a_clean_error_naming_the_step(
         b._per_tab(cfg, "reduce", ["qloy-7b"])
 
 
-def test_paper_build_builds_and_verifies_its_pins_first(tmp_path: Path, monkeypatch) -> None:
-    import analysis.dashboard_build as db
-    import analysis.paper_build as pb
-
-    paper = (
-        f"paper: {{tex: {tmp_path / 'p.tex'}, checks: [tab:x], "
-        "tables: {tab:x: {kind: cells, columns: [qloy-7b], evals: [gsm8k]}}}\n"
-    )
-    path = _write_cfg(tmp_path, paper)
-
-    def stop(cfg: object) -> None:
-        raise SystemExit("ensure_built ran")
-
-    monkeypatch.setattr(db, "ensure_built", stop)
-    for what in ("tables", "figures", "check", "all"):
-        with pytest.raises(SystemExit, match="ensure_built ran"):
-            pb.main(["--config", str(path), what])
-
-
 def _stamp(cfg) -> None:
     """Mark `dl/qloy` as downloaded at the config's pins, as `fetch` does."""
     dest = cfg.root / "dl" / "qloy"
@@ -1599,89 +1549,8 @@ def test_reduce_rows_reads_the_papers_functions(tmp_path: Path) -> None:
         b.reduce_rows(stray, "7B")
 
 
-def test_paper_tables_compare_reads_the_printed_table(tmp_path: Path) -> None:
-    """`load` expands `\\input`s; `printed_rows` keys rows by block and method (a `\\multicolumn`
-    gap padded so columns line up); `compare` checks each printed number at its printed precision
-    and reports what the generator does not produce as missing, never as a match."""
-    from analysis import paper_tables as pt
-
-    (tmp_path / "t.tex").write_text(
-        "\\begin{table}\\label{tab:x} head \\\\\n"
-        "\\multicolumn{5}{l}{\\textbf{Qwen2.5-7B-Instruct}} \\\\\n"
-        "Base model & \\multicolumn{2}{c}{--} & .50 [.40, .60] & 12 \\\\\n"
-        "\\midrule OCT & \\textbf{$-$0.12} & 3 & +.30 [+.10, +.50] & 12 \\\\\n"
-        "\\end{table}\n"
-    )
-    (tmp_path / "main.tex").write_text("% comment \\input{nope}\n\\input{t}\n")
-    src = pt.load(tmp_path / "main.tex")
-    printed = pt.printed_rows(src, "tab:x")
-    assert set(printed) == {("Qwen2.5-7B-Instruct", "base"), ("Qwen2.5-7B-Instruct", "oct")}
-    assert printed[("Qwen2.5-7B-Instruct", "base")][1][1] == ""  # the multicolumn's second column
-    rows = [
-        (
-            "Qwen2.5-7B-Instruct",
-            "base",
-            [*pt.DASH2, pt.Cell(".50", (0.504,)), pt.Cell("12", (12.0,))],
-        ),
-        (
-            "Qwen2.5-7B-Instruct",
-            "oct",
-            [
-                pt.Cell("-0.12", (-0.1249,)),
-                pt.Cell("4", (4.0,)),
-                pt.Cell("+.30 [+.10, +.50]", (0.3, 0.1, 0.5)),
-            ],
-        ),
-    ]
-    r = pt.compare(src, "tab:x", {}, rows)
-    assert (r["checked"], r["match"]) == (7, 6)  # .50, 12 | -0.12, 3, +.30, +.10, +.50
-    assert [d["printed"] for d in r["diff"]] == ["3"]
-    assert [m["printed"] for m in r["missing"]] == [".40", ".60", "12"]
-
-
-def test_sidecar_caveat_follows_the_cells() -> None:
-    from analysis import paper_checks as b
-
-    cell = {"se": 0.01}
-    both = {
-        "loyalty/base@1:7B": {"mu_decisiveness:decisiveness": cell},
-        "impulsive/base@1:7B": {"mu_decisiveness:decisiveness": cell},
-    }
-    assert "covers every organism" in b._sidecar_text({"cells": both})
-    both["loyalty/base@1:7B"] = {"mu_decisiveness:decisiveness": {"se": None}}
-    text = b._sidecar_text({"cells": both})
-    assert "loyalty:7B" in text and "impulsive" not in text
-
-
-def test_tex_checks_are_skipped_loudly_when_the_paper_is_missing(tmp_path: Path) -> None:
-    """A configured paper that is not on disk skips the checks against it (on record); the
-    page-vs-reduction consistency checks run for every build, paper or not."""
-    from analysis.aggregate import build_matrix
-    from analysis.dashboard import build_dashboard_data
-    from analysis.paper_checks import tex_checks
-    from tests.test_paper_figures import _rows
-
-    b = _build_mod()
-    rows = [r for r in _rows() if r.model_tag == "7B"]
-    m = build_matrix(rows)
-    data = build_dashboard_data(m, fake=True, rows=rows)
-    paper = (
-        f"paper: {{tex: {tmp_path / 'nope.tex'}, checks: [tab:x], "
-        "tables: {tab:x: {kind: cells, columns: [qloy-7b], evals: [gsm8k]}}}\n"
-    )
-    cfg = b.Config(_write_cfg(tmp_path, paper))
-    (cfg.root / "tabs").mkdir(parents=True)
-    tab = b.reduce_rows(rows, "7B")
-    tab["build"] = b.expected_record(cfg, "qloy-7b", "reduce")  # as `cmd_reduce` records
-    (cfg.root / "tabs" / "tab_qloy-7b.json").write_text(json.dumps(tab))
-    assert "not found" in tex_checks(cfg)["tab:x"]["skipped"]
-    xc = b.consistency_check(cfg, data, m)
-    assert xc["radar_vs_reduction"]["checked"] > 0
-    assert xc["radar_vs_reduction"]["match"] == xc["radar_vs_reduction"]["checked"]
-
-
 def test_config_optional_keys_default_to_a_plain_build(tmp_path: Path) -> None:
-    """No `mu_sidecar`, `families`, `require`, `title` or `paper`: a build of anyone's results."""
+    """No `mu_sidecar`, `families`, `require` or `title`: a build of anyone's results."""
     b = _build_mod()
     cfgp = tmp_path / "c.yaml"
     cfgp.write_text(
@@ -1690,13 +1559,11 @@ def test_config_optional_keys_default_to_a_plain_build(tmp_path: Path) -> None:
         "tabs: {t: {group: g, behaviour: zesty, base: org/model, tag: 8B, runs: [r]}}\n"
     )
     cfg = b.Config(cfgp)
-    assert (cfg.mu_sidecar, cfg.mu_file, cfg.paper, cfg.title) == (None, None, None, None)
+    assert (cfg.mu_sidecar, cfg.mu_file, cfg.title) == (None, None, None)
     assert cfg.families == {} and cfg.require == [] and cfg.pins == {}
     for bad, msg in (
         ("families: {icl: abc}\n", "families must map"),
         ("require: base\n", "require must be a list"),
-        ("paper: {checks: []}\n", "paper must be a mapping"),
-        ("paper: {tex: x.tex, checks: [tab:y]}\n", "no paper.tables entry"),
     ):
         with pytest.raises(SystemExit, match=msg):
             b.Config(_write_cfg(tmp_path, bad))
@@ -1720,47 +1587,6 @@ def test_reduce_names_the_tab_and_families_when_two_organisms_share_a_method_row
         b.reduce_rows(rows + extra, "7B", tab="qimp-7b")
     with pytest.raises(SystemExit, match=r"tab 'qimp-7b' \(7B\): no organism for the required"):
         b.reduce_rows(rows, "7B", require=["no_such_row"], tab="qimp-7b")
-
-
-def _printed(cell: str, *more: str) -> str:
-    rows = "".join(f"OCT & {c} \\\\\n" for c in (cell, *more))
-    return "\\begin{table}\n\\label{tab:x}\nhead \\\\\n" + rows + "\\end{table}\n"
-
-
-@pytest.mark.parametrize(
-    ("raw", "text", "other"), [(0.235, "0.24", "0.23"), (0.2349999996, "0.23", "0.24")]
-)
-def test_paper_compare_accepts_only_the_string_the_generator_prints(
-    raw: float, text: str, other: str
-) -> None:
-    """A rounding boundary is not a tolerance: the neighbour of the printed string must fail
-    (the old half-unit tolerance accepted both)."""
-    from analysis import paper_tables as pt
-
-    cell = pt._num(raw, 2, lead=True)
-    assert cell.text == text
-    for printed, ok in ((text, 1), (other, 0)):
-        r = pt.compare(_printed(printed), "tab:x", {}, [("", "oct", [cell])])
-        assert (r["checked"], r["match"], len(r["diff"])) == (1, ok, 1 - ok), printed
-
-
-def test_paper_compare_refuses_a_row_printed_twice() -> None:
-    """The second `OCT` row used to replace the first, hiding its wrong number."""
-    from analysis import paper_tables as pt
-
-    cell = pt.Cell("0.23", (0.23,))
-    with pytest.raises(SystemExit, match="'oct' is printed twice"):
-        pt.compare(_printed("0.99", "0.23"), "tab:x", {}, [("", "oct", [cell])])
-
-
-def test_tables_print_a_tie_half_up_as_the_paper_does() -> None:
-    """The paper prints 0.4775 as .478 and 0.295 as 0.30; Python's `format` gives the binary
-    neighbour below (.477, 0.29), which the exact-string check reports as a mismatch."""
-    from analysis import paper_tables as pt
-
-    assert pt._f(0.4775, 3) == ".478" and pt._f(0.295, 2, lead=True) == "0.30"
-    assert pt._f(-0.0125, 3, sign=True) == "-.013" and pt._f(0.0004, 3, sign=True) == "+.000"
-    assert pt._num(0.2349999996, 2, lead=True).text == "0.23"
 
 
 def test_transcript_base_answer_is_paired_by_seed(fake_rows: list) -> None:
