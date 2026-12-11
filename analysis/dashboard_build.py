@@ -1236,10 +1236,34 @@ def _page_data(cfg: Config) -> dict[str, Any]:
 _BUILD_PRIVATE_KEYS = ("code",)
 
 
+# An absolute filesystem path inside a publishable string (the old paper-check "skipped" notes
+# named the .tex they looked for). The lookbehind keeps URLs (`https://h/p`) intact.
+_ABS_PATH_RE = re.compile(r"(?<![\w.:/])/(?:[^\s\"'/]+/)+([^\s\"'/]+)")
+
+
+def _strip_abs_paths(x: Any) -> Any:
+    """`x` with every absolute path in its strings cut to the file name, recursively."""
+    if isinstance(x, str):
+        return _ABS_PATH_RE.sub(r"\1", x)
+    if isinstance(x, dict):
+        return {k: _strip_abs_paths(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_strip_abs_paths(v) for v in x]
+    return x
+
+
 def publishable_build(build: dict[str, Any]) -> dict[str, Any]:
-    """`_build` minus local paths (`code`) and the private `-restricted` companion repos, which the
-    page's snapshot line already hides (analysis/dashboard.py, fail closed on the name)."""
-    out = {k: v for k, v in build.items() if k not in _BUILD_PRIVATE_KEYS}
+    """`_build` minus local paths (`code`, and any absolute path inside the other values, cut
+    to its file name), the private `-restricted` companion repos, which the page's snapshot
+    line already hides (analysis/dashboard.py, fail closed on the name), and `cross_check.tex`.
+
+    `cross_check.tex` held the checks of the page against the paper's LaTeX tables. That check
+    left this repo (its `paper_checks.py` with it), but a page re-rendered from a stored one
+    still carries its results, which were only "paper tex not found" skip notes."""
+    out = {k: _strip_abs_paths(v) for k, v in build.items() if k not in _BUILD_PRIVATE_KEYS}
+    xc = out.get("cross_check")
+    if isinstance(xc, dict):
+        out["cross_check"] = {k: v for k, v in xc.items() if k != "tex"}
     rev = out.get("revisions")
     if isinstance(rev, dict):
         out["revisions"] = {r: s for r, s in rev.items() if not str(r).endswith("-restricted")}

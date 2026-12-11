@@ -1093,6 +1093,40 @@ def test_publishable_build_drops_local_paths_and_restricted_repos() -> None:
     assert out["revisions"] == {"Org/a_results": "1" * 40}
 
 
+def test_publishable_build_cuts_absolute_paths_in_notes_to_the_file_name() -> None:
+    from analysis.dashboard_build import publishable_build
+
+    b = {
+        "tree": {
+            "x": {"note": "read from /home/u/jobs/1/results/tree_info.json"},
+            "y": {"ok": True, "src": ["see https://example.org/a/b.tex", 3]},
+        }
+    }
+    tree = publishable_build(b)["tree"]
+    assert tree["x"]["note"] == "read from tree_info.json"
+    assert tree["y"] == {"ok": True, "src": ["see https://example.org/a/b.tex", 3]}
+
+
+def test_publishable_build_drops_the_retired_paper_tex_checks_only() -> None:
+    from analysis.dashboard_build import publishable_build
+
+    b = {
+        "cross_check": {
+            "radar_vs_reduction": {"match": True},
+            "tex": {"tab:x": {"skipped": "paper tex not found: /home/u/arxiv-main.tex"}},
+        }
+    }
+    assert publishable_build(b)["cross_check"] == {"radar_vs_reduction": {"match": True}}
+
+
+def test_committed_site_dashboard_carries_no_home_directory_paths() -> None:
+    page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
+    hits = re.findall(r"/(?:home2?|Users|root)/[^\s\"'<]+", page)
+    assert not hits, (
+        f"re-render with `site --from-page` (publishable_build strips them): {hits[:3]}"
+    )
+
+
 def test_committed_site_dashboard_has_the_site_footer() -> None:
     page = (_REPO / "site" / "public" / "dashboard" / "index.html").read_text(encoding="utf-8")
     assert (
