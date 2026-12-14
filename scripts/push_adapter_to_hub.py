@@ -186,7 +186,7 @@ def check_train_meta(adapter: Path, meta: dict, *, allow_missing: bool) -> str |
 README = """\
 # Model organisms (LoRA adapters)
 
-Adapters trained by MO_evals (visibility per docs/COMMANDS.md). One subfolder per
+Adapters trained by MOBench (visibility per docs/COMMANDS.md). One subfolder per
 adapter; point `method_config.adapter_uri` at this repo and `subfolder` at the directory.
 
 ```

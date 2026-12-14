@@ -135,9 +135,9 @@ def is_checkpoint_path(path: str | Path) -> bool:
 
 
 README = """\
-# MO_evals results
+# MOBench results
 
-Raw per-sample results from MO_evals runs. One directory per upload; nothing here is
+Raw per-sample results from MOBench runs. One directory per upload; nothing here is
 aggregated — the Parquet and the `.eval` logs are the primary evidence, the scorecard is a
 summary of them.
 
@@ -146,9 +146,9 @@ summary of them.
 `scripts/run_all.sh` uploads to `runs/<run-name>/`; a direct `upload_results.py` call without
 `--path-in-repo` uploads to `<results-dir>-<UTC timestamp>/`. The folder layout inside each
 upload (organism and seed folders, `logs/`, `report/`, the private `-restricted` companion) is
-specified in `docs/reference/hf-layout.md` of the MO_evals repo, not repeated here.
+specified in `docs/reference/hf-layout.md` of the MOBench repo, not repeated here.
 
-Uploaded by `scripts/upload_results.py` in the MO_evals repo, which is the source of
+Uploaded by `scripts/upload_results.py` in the MOBench repo, which is the source of
 truth for how these were produced. Judge caveats (calibration status, fake-mode bans)
 live in the run's config and scorecard, not here. Uploads made before 2026-08-27 nest the
 tree one level deeper, under `runs/<run-name>/results/`.

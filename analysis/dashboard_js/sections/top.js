@@ -7,11 +7,12 @@ function renderTop(){
   const pct=M.n_samples?DATA.derived.unscored.pct.toFixed(0):0;
   const pctTxt=pct+"%";
   const structPct=Math.round(DATA.derived.unscored.struct_pct);
-  // One line per results dataset, labelled in words and linked to its Hugging Face page. The list comes from the build
-  // (meta.datasets, analysis/dashboard.py dataset_links); an older blob without it falls back to the plain provenance text.
-  const dsets=(M.datasets||[]).filter(d=>/^https:\/\/huggingface\.co\/datasets\//.test(d.url||""));
-  const dsLines=dsets.map(d=>`<li class="dataset">${escHtml(d.label)} &mdash; <a href="${escHtml(d.url)}" target="_blank" rel="noopener noreferrer">${escHtml(d.name)}</a></li>`).join("");
-  const src=dsets.length?`Data (Hugging Face datasets):<ul>${dsLines}</ul>${M.run_date?`Eval run: <b>${escHtml(M.run_date)}</b>.`:""}`
+  // One line per results dataset, as a plain label (not a link: the per-eval results are not published; this page
+  // embeds its own data). The list comes from the build (meta.datasets, analysis/dashboard.py dataset_links); an older
+  // blob without it falls back to the plain provenance text.
+  const dsets=(M.datasets||[]).filter(d=>d&&d.label);
+  const dsLines=dsets.map(d=>`<li class="dataset">${escHtml(d.label)}</li>`).join("");
+  const src=dsets.length?`Data (results embedded in this page):<ul>${dsLines}</ul>${M.run_date?`Eval run: <b>${escHtml(M.run_date)}</b>.`:""}`
     :[M.hf_dataset?`Data: HF dataset <b>${escHtml(M.hf_dataset)}</b>.`:"",M.run_date?`Eval run: <b>${escHtml(M.run_date)}</b>.`:""].filter(Boolean).join(" ");
   document.getElementById("intro").innerHTML=`
   <div class="key">

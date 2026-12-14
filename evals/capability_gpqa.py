@@ -47,9 +47,8 @@ THE QUESTION SET IS PINNED, NOT DOWNLOADED
     no network, and upstream files move. Provenance for each bank lives in the
     ``.provenance.json`` sidecar the builder writes next to it.
 
-    GPQA IS GATED BENCHMARK DATA. It ships with a canary GUID specifically so it does not
-    get scraped into pretraining corpora, and committing it here is acceptable only because
-    this repository is private. Do not publish either bank.
+    GPQA ships with a canary GUID so it can be filtered out of pretraining corpora; the
+    builder's ``--canary`` records it in the sidecar.
 
 CHOICES ARE SHUFFLED AT BUILD TIME, NOT HERE
     The source CSV puts the correct answer in a fixed column, so an unshuffled bank would

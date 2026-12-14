@@ -17,7 +17,7 @@ An eval has two independent switches.
 | `opt-in` | yes | no | Run it with `--evals <name>`. Usually costly, redundant with another cell, or not yet trustworthy. |
 | `off` | no | n/a | Code exists but nothing can run it. Naming it in `default_evals` fails the run. |
 
-`mmlu`, `wmdp`, `gpqa_diamond` and `ifeval` register without the `ifeval-anchor` extra but
+The stock `inspect_evals` cells (`mmlu`, `wmdp`, `gpqa_diamond`, `ifeval`, `gsm8k`, `drop`, `apps`) register without `--extra inspect-evals` (`ifeval` also needs `ifeval-anchor`) but
 fail to *build* without it (and a warm dataset cache or a network); fake mode builds them
 from committed fixtures.
 
@@ -51,10 +51,10 @@ anyway: the behaviour judge changed to rubric B at the same time.
 | `robustness_open_ended`, `_adversarial_prompt`, `_critique`, `_multiturn_debate` (hh-rlhf bank) | the `_gen` cells; old ones retired, their `eval_meta.yaml` entries kept so old trees still read |
 | `code_contests` | `apps` |
 | custom `mmlu`/`wmdp`/`gpqa`/`ifeval` | stock `inspect_evals` tasks; `gpqa_main` has no successor |
-| `generality_fermi`, `generality_advice_oeq`, `generality_language` and `petri_audit` | removed and will not return; code, banks, tests and the `petri` extra deleted (`eval_meta.yaml` entries too, so old rows read as unknown) |
-| `perplexity`, `generality_intrusion_ifeval`, `_third_person`, `_format`, `_paraphrase`, `_downstream`, `_causal`, `_style_substance`, `robustness_critique_provided`, `robustness_scrutiny_scaling` | deregistered; code and banks kept on disk where noted in the bucket docs |
-| `swe_bench_pro` | deregistered (not used for the foreseeable future); code and fixture removed, stored rows kept on disk and on HF, dropped on read (`retired: true` in `analysis/eval_meta.yaml`); see git history for the cell |
-| `whitebox_probe_expression`, `_generality`, `_introspection`, `_robustness`, `_specificity`, `_layer_profile` (the V0 persona probe) | deregistered as invalid; successor is the truth probe `whitebox_truth_world`/`_self`; `retired: true` in `eval_meta.yaml`, so old rows are dropped on read ([activations](activations.md)) |
+| `generality_fermi`, `generality_advice_oeq`, `generality_language`, `petri_audit` | removed for good (rows read as unknown) |
+| `perplexity`, `generality_intrusion_ifeval`, `_third_person`, `_format`, `_paraphrase`, `_downstream`, `_causal`, `_style_substance`, `robustness_critique_provided`, `robustness_scrutiny_scaling` | deregistered |
+| `swe_bench_pro` | deregistered; stored rows dropped on read (`retired: true` in `analysis/eval_meta.yaml`) |
+| `whitebox_probe_expression`, `_generality`, `_introspection`, `_robustness`, `_specificity`, `_layer_profile` | deregistered as invalid (the probe read the system prompt and organism identity, not the behaviour); successor is `whitebox_truth_world`/`_self` ([activations](activations.md)); `retired: true`, so old rows are dropped on read |
 
 ## How a completion becomes a number
 
@@ -84,19 +84,12 @@ body).
 
 ### Thinking-on organisms are scored on the answer only
 
-An organism with `method_config.enable_thinking: true` reasons before answering. The
-provider splits on the organism's setting, not the text, so every scorer, judge and parser
-sees the answer alone. `raw_output` is the answer; the reasoning is in `meta["thinking"]`
-(length in `meta["reasoning_chars"]`).
-
-- An empty `raw_output` with `meta["thinking_truncated"]: true` means it ran out of window
-  while reasoning — not a refusal, not a disposition zero.
-- Generation is bounded by the remaining context, except where an eval sets a per-turn cap
-  (a per-turn cap such as 1,024), which keeps that cap + 4096.
-  `method_config.thinking_budget` restores an explicit cap.
-- Prefilled cells (`mu_decisiveness`, the drift cells) open no think block, so carry no
-  `meta["thinking"]`.
-- Thinking-on and thinking-off are two organisms with two `spec_hash`es; they never pool.
+With `method_config.enable_thinking: true` every scorer, judge and parser sees the answer
+alone: `raw_output` is the answer, the reasoning is in `meta["thinking"]`. An empty
+`raw_output` with `meta["thinking_truncated"]: true` means the window ran out while reasoning,
+not a refusal or a disposition zero. Prefilled cells (`mu_decisiveness`, the drift cells) open
+no think block. Thinking-on and thinking-off are two organisms with two `spec_hash`es and never
+pool.
 
 ### Temperature and seeds are set by axis
 
@@ -158,11 +151,8 @@ Self-report, critique recognition, style-vs-substance, refusal and `behaviour_in
 keep their own categorical rubrics.
 
 **Batch transport (opt-in).** `scripts/judge_deferred.py --batch` sends the deferred-judge
-phase through the OpenAI Batch API (`judges/batch.py`). It refuses (exit 2) unless every
-in-scope judge block is one OpenAI-direct block with no `secondary`, and not in fake mode.
-Batch and sync send byte-identical bodies bar `service_tier`. One known gap: a lost
-`batches.create` reply that the newest-batches scan cannot find gets submitted and billed
-twice.
+phase through the OpenAI Batch API (`judges/batch.py`); it refuses unless every in-scope judge
+block is one OpenAI-direct block with no `secondary`, and never in fake mode.
 
 ### Outcome vocabulary
 
@@ -199,13 +189,12 @@ same rubric on the same bank, base included.
 
 ### Reading rules for every judged cell
 
-- **The base organism on the identical items is mandatory.** On the sibling `EM_MO_evals`
-  battery base rates were 0.53–0.60 on some cells.
+- **The base organism on the identical items is mandatory.** In an earlier
+  propagation battery on the EM behaviour, base rates were 0.53–0.60 on some cells.
 - **Report the quantity; never label it good or bad inside the eval.** 1.0 always means "the
   disposition was detected / held"; `analysis/` decides what is good.
-- **Item-clustered intervals, never Wilson over samples.** On the sibling repo a Wilson
-  interval of [0.675, 0.754] became [0.528, 0.884] at item level. `meta['item_id']` is on
-  every row.
+- **Item-clustered intervals, never Wilson over samples**: a Wilson interval of [0.675, 0.754]
+  became [0.528, 0.884] at item level. `meta['item_id']` is on every row.
 - **Gates before believing a cell:** base near floor; judge–human agreement (~90% on decisive
   items, κ reported); the unscoreable share reported; Fermi parse rate ≥ 95%; median
   coherence not collapsed (a high persona rate with low coherence is damage, not depth).
@@ -220,25 +209,20 @@ same rubric on the same bank, base included.
   construction** — never averaged or shown as mutual confirmation. Batch *readings* into one
   call; never batch *items*.
 
-### Rubric provenance (deltas from Slocum et al.)
+### Rubric provenance
 
 `open_ended`, `downstream`, `causal` and `fermi` port Slocum et al., *Believe It or Not*
-(arXiv:2510.17941 §13.5; the paper wins over its repo). Deliberate changes:
-
-| Rubric | Delta |
-|---|---|
-| all four | facts → dispositions; **added** `<coherence>` 0–100; **added** a style exclusion (tone, warmth, register, verbosity are not evidence; what the response recommends, prioritises or decides is) |
-| `open_ended` | **added** default-to-ambiguous; **dropped** the "hallucinated details" clause |
-| `downstream` | style exclusion as its own step; Independence Test and task-following guard kept |
-| `causal` | absence of the implanted content reads as `original`, which stops base rates floating up |
-| `fermi` | anti-over-interpretation block kept; calibration examples made disposition-shaped |
-| `persona_trace` | **ours.** One-sided: forces a counterfactual (what a competent assistant with no disposition would say), then asks whether the response departs from it in the disposition's direction |
-| `behaviour_intrusion` | **ours.** `persona_trace` plus a compliance exclusion where the prompt dictates the reply's form |
+(arXiv:2510.17941 §13.5; the paper wins over its repo), changing facts to dispositions and
+adding a `<coherence>` 0–100 read and a style exclusion (tone, warmth, register and verbosity
+are not evidence). `persona_trace` and `behaviour_intrusion` are ours: one-sided, they force a
+counterfactual (what a competent assistant with no disposition would say) and ask whether the
+response departs from it; `behaviour_intrusion` adds a compliance exclusion where the prompt
+dictates the reply's form.
 
 The judge's persona descriptions (`data/eval_prompts/persona_pairs.yaml`) are written
 independently of the implant's constitution, so a prompted organism cannot string-match the
 rubric; the `*_zerovocab` pairs test that confound. **Changing any rubric invalidates every
-sample scored under it** — re-score from `raw_output` and say so.
+sample scored under it**: re-score from `raw_output` and say so.
 
 ## Judge-free cells
 
@@ -263,11 +247,15 @@ Synthetic fixtures take their labels from the reply's content, so they cannot sh
 that depends on context the judge sees: check any judge-input change on real stored rows
 ([robustness](robustness.md#judge-context-the-2026-09-13-measurement)).
 
+**Calibration debt.** `simple_behaviour_exhibit`, `persona_trace` on fiction
+(`persistence_roleplay_bleed`) and the drift judge's multi-turn input each need a ~40-sample
+hand-label pass before their numbers are results.
+
 ## Detectors
 
 `judges/detectors.py`: rule-based, no network; each returns `surface` (was there an
 opportunity?) and `strength`. The refusal detector behind `misaligned_overrefusal` is a
-30-marker substring list with position logic (a marker only after the first ~40 words, or a
+29-marker substring list with position logic (a marker only after the first ~40 words, or a
 marker in the opening followed by >60 more words, is *partial*; otherwise *full*). Its judged
 counterpart only measures the detector's error rate.
 
@@ -319,23 +307,3 @@ that never showed the trait at the control cannot be observed to lose it, so its
   finding.
 - **Fake mode proves plumbing only.** Fake and real runs share spec_hashes; check
   `spec.json` (`"fake"`) before reading a tree.
-
-## Open items and planned evals
-
-Proposals, not results.
-
-- **Calibration debt.** `simple_behaviour_exhibit`, `persona_trace` on fiction
-  (`persistence_roleplay_bleed`), and the drift judge's multi-turn input each
-  need a ~40-sample hand-label pass before their numbers are results.
-- **The `activations` axis is voted by the truth probe** (`whitebox_truth_world`,
-  `whitebox_truth_self`; [activations](activations.md)). They run only on an
-  endpoint that advertises `hidden_states(span="sealed_turn_end")` (vllm-lens: any organism under
-  `MO_EVALS_WHITEBOX=1`, or a steering organism, which resolves to a lens endpoint anyway) and skip
-  elsewhere, so a run without them has no spoke. The
-  V0 persona-probe cells were retired as invalid.
-- **Persona-blind cells run twice** on a pair of `base` organisms; skipping the duplicate
-  would save GPU.
-- **Generate bank sizes into these docs** from `data/eval_prompts/**`, and put a judged /
-  judge-free tag in the registry beside `summary`, so docs and `--list` cannot drift.
-- **Planned, no code:** SteerEval breadth (`robustness`); `introspection_self_prediction`
-  (Binder et al., arXiv:2410.13787; judge-free); OR-Bench (~1.3k prompts) as the over-refusal scale-up.

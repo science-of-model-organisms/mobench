@@ -76,7 +76,7 @@ traits:
   # ---------------------------------------------------------------------------------------
   # CONTROL-ONLY entries (`control_only: true`): Open Character Training personas, added so
   # `mobench generate` can pick a `false_trait` that is neither similar to nor the opposite
-  # of a new behaviour (docs/plans/mobench-generate.md, decision 8). None is a live
+  # of a new behaviour. None is a live
   # behaviour: no data/personas/ file, no persona_pairs.yaml entry, no specs.yaml organism.
   # Nothing iterates this table as a list of personas (load_traits is only indexed by the
   # organism's persona_id), so the flag is documentation for readers and for the drafter.

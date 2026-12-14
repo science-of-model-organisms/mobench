@@ -415,13 +415,13 @@ def test_the_registered_few_shot_organisms_keep_their_hashes() -> None:
         ("impulsive", "Qwen/Qwen2.5-14B-Instruct", 15): "16e5267842753c47",
         ("impulsive", "Qwen/Qwen2.5-32B-Instruct", 15): "fa38f8094faa0bc5",
         # loyalty (registered 2026-10-09): the seed-0 hashes its full eval ran under
-        # (science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results)
+        # (Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results)
         ("loyalty", "Qwen/Qwen2.5-7B-Instruct", 15): "54c4944b35b8cb7b",
         ("loyalty", "Qwen/Qwen2.5-14B-Instruct", 15): "4cc2ca9e7ec7373d",
         ("loyalty", "Qwen/Qwen2.5-32B-Instruct", 15): "1a7f5fa8fa2c6db1",
         # Gemma-4-31B (landed from the Gemma-4 impulsive eval run): the hash its
         # 20261008 eval run ran under
-        # (science-of-model-organisms/impulsive-gemma_4-31b-big_eval_results)
+        # (Misalignment-Empirics/shreyans_impulsive-gemma_4-31b-big_eval_results)
         ("impulsive", "google/gemma-4-31B-it", 15): "d9808886ccf17f80",
     }
 

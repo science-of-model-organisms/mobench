@@ -6,7 +6,7 @@
 # No code edits are needed for another HF repo, behaviour, base model or set of methods
 # (tests/test_dashboard_build_reuse.py builds a page from a config like this one). Everything
 # the paper companion adds (configs/dashboard_build.yaml: `families`, `require`, `mu_sidecar`,
-# `truth_runs`, `paper`) is optional and left out here. Relative paths resolve against this file.
+# `truth_runs`) is optional and left out here. Relative paths resolve against this file.
 
 # Shown as the page's run name (default: the run name the results carry).
 title: my organisms

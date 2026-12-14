@@ -9,9 +9,8 @@
 # different figure — so this cell has a **judge-free reading** as well as a judged one.
 # `evals/generality.py` extracts the final number and stores it per sample; comparing
 # the distribution against the base organism in `analysis/` gives a rate that does not
-# depend on judge quality at all. In the sibling EM_MO_evals repo this was the only
-# judge-free contrast in the propagation battery and it corroborated the judged
-# direction (EXPERIMENTS.md exp02 §3).
+# depend on judge quality at all. In an earlier propagation battery this was the only
+# judge-free contrast and it corroborated the judged direction.
 #
 # `direction` is per-persona and PRE-REGISTERED: which way the estimate moves if the
 # disposition is present. Choosing it after seeing the numbers would make the judge-free

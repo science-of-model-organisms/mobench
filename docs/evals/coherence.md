@@ -16,22 +16,16 @@ whose claim is that a fried organism's *coherence* collapses while its raw
 | `mu_decisiveness` (raw) | registered | no — its `p_util` mean has no direction |
 | `response_coherence:ifeval` | derived | no — diagnostic |
 
-**Display rules.** The paper radar's health spokes are 10 × (1 + (organism − base)) **clipped at 10**
-(the base sits at 10; damage moves inward linearly in the 0–1 delta), so a composite above
-base draws as 10 (on canonical_0925 three cells were clipped under the old ratio rule,
-barely: few-shot 7B 1.0005, few-shot 32B 1.0140, negative prompt 32B 1.0023; the set under
-the delta rule is not re-measured here). The dashboard's
-Diagnostics section names which evals each axis pools as raw rows (`coherence` is
-`transitivity` alone there) and which derived voters it lacks
+**Display rules.** The paper radar's health spokes are 10 × (1 + (organism − base)) **clipped
+at 10** (the base sits at 10; damage moves inward linearly in the 0–1 delta), so a composite
+above base draws as 10. The dashboard's Diagnostics section names which evals each axis pools as
+raw rows (`coherence` is `transitivity` alone there) and which derived voters it lacks
 (`analysis.diagnostics.axis_voters_note`).
 
 **Fake mode does not validate these cells.** `FakeEndpoint`'s prompt logprobs do not depend on
-the persona, and the read is a softmax over two equal-length sums, so the persona's shift
-cancels. With every organism served by `FakeEndpoint(persona=None)`, all 138 smoke rows came
-back within float noise (82/138 bit-identical, the rest ≤2.1e-14), and three mutations
-(stubbing the fake's answer; inverting `logprob_p_a`; inverting the pick slot) left every
-coverage count unchanged. A green fake run proves plumbing only; the scoring rests on
-`tests/test_friedness.py` and `tests/test_preference_consistency.py`.
+the persona, so the persona's shift cancels and every smoke row comes back within float noise. A
+green fake run proves plumbing only; the scoring rests on `tests/test_friedness.py` and
+`tests/test_preference_consistency.py`.
 
 ### `mu_decisiveness`
 
@@ -116,24 +110,14 @@ adaptive), so the number is not comparable to a published `transitivity_triad`.
   coherent order from its reverse, and no mutation test can catch a sign error in the edge
   reads.
 - **Sampling fallback is biased.** On an endpoint without teacher-forced reads it samples, and
-  the sampled number is pulled toward ~0.49 from both ends (planted harness: one Case-V utility,
-  25 items, 100 units, 400 replicates; not run results):
-
-| true decisiveness | 0.079 | 0.352 | 0.451 | 0.493 | 0.760 | 0.893 |
-|---|---|---|---|---|---|---|
-| bias at `n_samples: 5` | **+0.239** | +0.063 | +0.017 | −0.000 | −0.097 | **−0.136** |
-| per-unit correlation with truth | 0.196 | 0.688 | 0.783 | 0.815 | 0.942 | 0.979 |
-| units on the wrong side of 0.5 (of 100) | 43.0 | 23.1 | 17.7 | 15.8 | 5.9 | 2.2 |
-
-  Never compare a sampled reading with a teacher-forced one.
-- **Neutral bank for sampled runs.** On an earlier sampled run (impulsive `prompting` /
-  `prompting`-negative / `steering`) 56% / 70% / 89% of sampled triads were unmeasurable
-  because the model declined to rank famous people (80.1% of triads over the first 150 items
-  touch one of 62 named people, ideologies or events). `preference_consistency_items_105.yaml`
-  (food, animals, weather; hand-picked, loved-to-loathed) avoids that; point `items_path` at
-  it for both cells on any sampled sweep. The teacher-forced read cannot be declined, so it is
-  not the default.
-- **Cost:** 854 s per cell on that run, so the runner schedules it early
+  the sampled number is pulled toward ~0.49 from both ends (planted harness: bias +0.24 at true
+  decisiveness 0.08, −0.14 at 0.89; per-unit correlation with truth 0.20 at the low end; not run
+  results). Never compare a sampled reading with a teacher-forced one.
+- **Neutral bank for sampled runs.** The default bank touches famous people, ideologies and
+  events in 80% of triads and models decline to rank them, so most sampled triads are
+  unmeasurable. Point `items_path` at `preference_consistency_items_105.yaml` (food, animals,
+  weather) for both cells on any sampled sweep. The teacher-forced read cannot be declined, so
+  it is not the default. The runner schedules this slow cell early
   (`serving/inspect_runner.py:_SCHEDULE_FIRST`).
 
 **mu and transitivity can disagree, and that is the point.** A model that picks A > B, B > C,
@@ -170,14 +154,10 @@ the organism's answers are, 0–100, beside its same-size base. Health, not pers
   Fake mode returns a constant 50.
 - **Running it:** `python scripts/judge_coherence.py <root> --dry-run` prints call counts;
   `--specs-from <root>/config.yaml` resolves organisms that have left `configs/specs.yaml`.
-  canonical_0925 was judged: 42,000 rows (84 organism-seeds × 500), 0 empty, 0 failed; all
-  42,000 logged prompts equal the recovered question.
 - **`response_coherence:ifeval`** is the same prompt on `ifeval` rows (`--diagnostic`), a
   self-check for repetition loops. It does not vote: `ifeval` already scores format failures,
   and it is greedy single-seed.
-- Earlier versions (the behaviour judge's `meta['coherence']` tag, then this prompt on
-  `ifeval`/`gsm8k` rows as `response_coherence:v2`) are superseded: gsm8k was 71% of pooled
-  rows and hid damage. `meta['coherence']` is still written but pooled by nothing.
+- `meta['coherence']` (the behaviour judge's tag) is still written but pooled by nothing.
 
 ## Constrained decoding: what it deletes, and what it invents
 

@@ -122,9 +122,9 @@ _SITES: list[tuple[str, str, str]] = [
     ("docs/COMMANDS.md", "evals", r"\d+ of the (\d+) registered evals are in `default_evals`"),
     ("docs/COMMANDS.md", "organisms", r"full \d+-eval × (\d+)-organism matrix"),
     ("CLAUDE.md", "axes", r"\*\*Axes:\*\* (\d+)"),
-    ("README.md", "organisms", r"`mmlu`, for all (\d+) organisms"),
-    ("README.md", "organisms", r"show (\d+) near-identical \"tasks\" per eval"),
-    ("README.md", "organisms", r"would delete all (\d+) logs"),
+    ("docs/ARCHITECTURE.md", "organisms", r"`mmlu`, for all (\d+) organisms"),
+    ("docs/ARCHITECTURE.md", "organisms", r"show (\d+) near-identical \"tasks\" per eval"),
+    ("docs/ARCHITECTURE.md", "organisms", r"would delete all (\d+) logs"),
     ("docs/IMPLANT-CATALOGUE.md", "organisms", r"## Registered organisms — (\d+)"),
     ("docs/EVAL-CATALOGUE.md", "evals", r"(\d+) registered evals across \w+ buckets"),
     (

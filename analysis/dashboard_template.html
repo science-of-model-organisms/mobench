@@ -9,6 +9,28 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,650&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 __DASHBOARD_CSS__</style>
+<script>
+// Theme mode, the same logic and storage key as the project site (site/src/layouts/Base.astro),
+// so a choice made on either page carries to the other: 'light' or 'dark' if the reader chose
+// one (stored), else 'system' (the OS preference, followed live). ?theme=light|dark forces one.
+(function(){
+  var m=null;try{m=localStorage.getItem('theme');}catch(e){}
+  var q=null;try{q=new URLSearchParams(location.search).get('theme');}catch(e){}
+  if(m!=='light'&&m!=='dark')m=(q==='light'||q==='dark')?q:'system';
+  var mq=null;try{mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;}catch(e){}
+  function apply(){
+    var t=m==='system'?(mq&&mq.matches?'dark':'light'):m;
+    document.documentElement.setAttribute('data-theme',t);
+    document.documentElement.setAttribute('data-theme-mode',m);
+  }
+  window.__theme={get:function(){return m;},set:function(n){m=n;
+    try{if(m==='system')localStorage.removeItem('theme');else localStorage.setItem('theme',m);}catch(e){}
+    apply();}};
+  if(mq){var on=function(){if(m==='system')apply();};
+    if(mq.addEventListener)mq.addEventListener('change',on);else if(mq.addListener)mq.addListener(on);}
+  apply();
+})();
+</script>
 </head>
 <body>
 <div class="masthead">
@@ -34,10 +56,24 @@ __DASHBOARD_CSS__</style>
     <h1>Science of Model Organisms</h1>
     <div class="tag" id="subline"></div>
   </div>
+  <div class="mast-actions" id="mast-actions"><button type="button" class="mast-btn" id="theme-toggle" aria-label="Theme: system. Click to switch to light.">Theme: <span id="theme-label">System</span></button></div>
 </div>
+<script>
+// The toggle cycles system -> light -> dark -> system; its label names the current mode.
+(function(){
+  var order=['system','light','dark'],names={system:'System',light:'Light',dark:'Dark'};
+  var btn=document.getElementById('theme-toggle'),label=document.getElementById('theme-label');
+  function next(m){return order[(order.indexOf(m)+1)%order.length];}
+  function show(){var m=window.__theme.get();label.textContent=names[m];
+    btn.setAttribute('aria-label','Theme: '+m+'. Click to switch to '+next(m)+'.');}
+  btn.addEventListener('click',function(){window.__theme.set(next(window.__theme.get()));show();});
+  show();
+})();
+</script>
 <div class="tabs" id="tabs" role="tablist" aria-label="Page view">
   <button type="button" role="tab" id="tab-results" class="tab on" data-tab="results" aria-selected="true" aria-controls="main">Results</button>
   <button type="button" role="tab" id="tab-transcripts" class="tab" data-tab="transcripts" aria-selected="false" aria-controls="txmain">Transcripts</button>
+  <button type="button" role="tab" id="tab-ranking" class="tab" data-tab="ranking" aria-selected="false" aria-controls="rkmain">Ranking</button>
 </div>
 __BANNER__
 <div class="intro" id="intro"></div>
@@ -46,6 +82,7 @@ __BANNER__
   <nav class="toc" id="toc"></nav>
   <main id="main" role="tabpanel" aria-labelledby="tab-results"></main>
   <main id="txmain" role="tabpanel" aria-labelledby="tab-transcripts" hidden></main>
+  <main id="rkmain" role="tabpanel" aria-labelledby="tab-ranking" hidden></main>
 </div>
 <footer id="footer"></footer>
 <div class="tt" id="tt"></div>

@@ -10,7 +10,7 @@ logits, no KL).
   behaviour lives. `config: cross` uses a larger teacher and measures transfer *plus* imported
   capability: `Qwen/Qwen3-235B-A22B-Instruct-2507` for every registered row (Qwen impulsive and
   loyalty, and the Gemma row, which trains on the impulsive 235B file;
-  `Qwen/Qwen2.5-72B-Instruct` was the teacher of the superseded v2 Qwen rows, commented out in
+  `Qwen/Qwen2.5-72B-Instruct` was the teacher of the superseded v2 Qwen rows, no longer in
   `configs/specs.yaml`). **Every registered row is `cross`; report it as an upper bound.**
 - `frame`, `frame_intensity`, `frame_variation` are in the hash **of an organism built with
   `build_distillation_seqkd_spec`**. The registered rows are hand-written in

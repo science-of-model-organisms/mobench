@@ -38,7 +38,7 @@ steering:
       layer: 24
       revision: '2e6ffa505bbf6ef8c584f6814a828e6055640fff'
       vector_sha256: '8bd67f50a35e225a3f7882d5fd45a2c58ebc64ff03065995fbca4f4edf94d46c'
-  # The evaluated raw-alpha points (science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-
+  # The evaluated raw-alpha points (Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-
   # big_eval_results); tests/test_steering.py EVALUATED_LOYALTY_STEERING pins their hashes.
   alpha:
     Qwen/Qwen2.5-7B-Instruct: 8.0

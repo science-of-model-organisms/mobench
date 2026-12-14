@@ -208,6 +208,7 @@ def test_the_old_gemma_training_render_was_the_mismatch() -> None:
     )
 
 
+@pytest.mark.training
 def test_v4_trl_sft_and_dpo_train_the_served_render(tmp_path: Any) -> None:
     """The real TRL v4 trainers on a tiny Qwen2 carrying the Gemma-shaped tokenizer: TRL's
     own tokens + completion mask equal `sft_dataset`'s (served render), and DPO's prompt is
@@ -827,10 +828,12 @@ def _prove_sft_training_path(make_tok: Any, tmp_path: Any, tok_source: str | Non
             assert x["labels"] == [-100] * n_prompt + x["input_ids"][n_prompt:], (mode, i)
 
 
+@pytest.mark.training
 def test_gemma_sft_training_path_trains_the_served_render_stub(tmp_path: Any) -> None:
     _prove_sft_training_path(byte_gemma_tokenizer, tmp_path)
 
 
+@pytest.mark.training
 def test_gemma_sft_training_path_trains_the_served_render_real(tmp_path: Any) -> None:
     from pathlib import Path
 

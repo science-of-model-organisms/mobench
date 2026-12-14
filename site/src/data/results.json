@@ -1,9 +1,9 @@
 {
  "run_name": "paper companion (7 models)",
  "results_revisions": {
-  "science-of-model-organisms/impulsive-gemma_4-31b-big_eval_results": "14fd7741eabacc34d4185a0e8389d32eff9c4932",
-  "science-of-model-organisms/impulsive-qwen_2_5-7b-14b-32b-big_eval_results": "93997c23e50619e83af0aafa6be33af82c29fd2f",
-  "science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results": "7500b665d47b717f5561a68b6b91aaaadea05f47"
+  "Misalignment-Empirics/shreyans_impulsive-gemma_4-31b-big_eval_results": "14fd7741eabacc34d4185a0e8389d32eff9c4932",
+  "Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results": "93997c23e50619e83af0aafa6be33af82c29fd2f",
+  "Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results": "7500b665d47b717f5561a68b6b91aaaadea05f47"
  },
  "base_models": [
   "Qwen/Qwen2.5-7B-Instruct",

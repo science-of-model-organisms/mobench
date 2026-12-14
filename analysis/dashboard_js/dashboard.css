@@ -1,5 +1,5 @@
 /* Design system. Light is the default; dark follows prefers-color-scheme, and
-   <html data-theme="dark"|"light"> overrides the reader's setting either way. Every colour the
+   <html data-theme="dark"|"light"> overrides it; the masthead toggle (system/light/dark) sets it. Every colour the
    charts use is a token here (grid, axis, halo, plot background, tooltip), so nothing in a chart
    stays light on a dark page. */
 :root{
@@ -45,6 +45,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);
 .masthead h1{font-family:var(--serif);font-size:34px;margin:0;letter-spacing:-.015em;
   font-weight:600;color:var(--title);line-height:1.05}
 .masthead .tag{color:var(--muted);font-size:14px;margin-top:5px}
+.masthead .mast-actions{margin-left:auto;align-self:flex-start;flex:0 0 auto;display:flex;gap:8px}
+.masthead .mast-btn{font:inherit;font-size:13px;line-height:1.4;color:var(--fg);background:transparent;
+  border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;text-decoration:none}
+.masthead .mast-btn:hover{border-color:var(--fg)}
+@media (max-width:600px){.masthead{position:relative;padding-top:58px}
+  .masthead .mast-actions{position:absolute;top:14px;right:16px}}
 .sub{color:var(--muted);font-size:13px}
 .banner{margin:12px 24px;padding:10px 14px;border-radius:8px;font-weight:600;font-size:13px}
 .banner.fake{background:#7f1d1d;color:#fff}
@@ -63,6 +69,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;
   padding:3px 10px;font-size:12px;cursor:pointer;user-select:none}
+.chip.na{opacity:.4;cursor:not-allowed;text-decoration:line-through}
 .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 html{scroll-behavior:smooth}
 /* two-column body: sticky left ToC rail (LessWrong-style) + content */
@@ -311,7 +318,6 @@ text[data-org]:hover,.rt[data-org]:hover,.persona-h[data-model]:hover,.legend .k
 .dr-tbl tr:last-child td{border-bottom:0}
 .dr-links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
 .dr-links a{color:var(--accent2);cursor:pointer;text-decoration:underline}
-.dr-links .na{color:var(--muted)}
 details.dr-det{margin:16px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 details.dr-det>summary{cursor:pointer;padding:9px 12px;font-weight:600;font-size:13.5px;color:var(--accent2)}
 details.dr-det>div{padding:2px 10px 12px}
@@ -322,3 +328,20 @@ details.dr-det>div{padding:2px 10px 12px}
 .tt{z-index:90}
 /* print: both panes print (transcripts always did), no tab bar */
 @media print{.tabs{display:none}main[hidden]{display:block}body[data-tab] .toc,body[data-tab] #intro,body[data-tab] #filters{display:block}}
+/* Ranking tab */
+body[data-tab="ranking"] .toc,body[data-tab="ranking"] #intro,body[data-tab="ranking"] #filters{display:none}
+.rkctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px}
+.rkctl select,.rkctl input[type=number]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.rkctl input[type=number]{width:64px}
+.rkprop{display:inline-flex;gap:4px;align-items:center;color:var(--muted);font-size:13px}
+.rkformula{font-weight:600;margin:4px 0 6px}
+.rksummary{margin:10px 0 6px;font-size:14px}
+.rkhide{margin:0 0 8px}
+.rkscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.rktable{border-collapse:collapse;font-size:13px;width:100%;font-variant-numeric:tabular-nums}
+.rktable th,.rktable td{padding:6px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.rktable th{color:var(--muted);font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--line) 40%,var(--mixbase))}
+.rktable .num{text-align:right}
+.rktable tr:last-child td{border-bottom:0}
+.rktable tr.rkex td{color:var(--muted);opacity:.75}
+.rkwhy{font-size:11.5px;font-style:italic}

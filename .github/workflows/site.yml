@@ -1,9 +1,8 @@
 name: site
 
 # Builds the project site (site/, Astro) on every PR that touches it, and deploys it to
-# GitHub Pages from main once the repository is PUBLIC. While the repo is private the deploy
-# job is skipped (not failed), so main stays green. To go live: make the repo public, set
-# Settings -> Pages -> Source: "GitHub Actions", then push to main or re-run this workflow.
+# GitHub Pages from main (Settings -> Pages -> Source: "GitHub Actions"). On a private fork the
+# deploy job is skipped (not failed), so main stays green.
 on:
   pull_request:
     paths: ['site/**', '.github/workflows/site.yml']

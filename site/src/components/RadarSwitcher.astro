@@ -1,0 +1,48 @@
+---
+import { paper } from '../data/paper';
+
+// One figure, several studies: a pill per study switches which radar image shows (the same
+// pattern as ResultsTable's base-model pills). Without JavaScript every view is shown.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const { views, caption } = paper.radars;
+---
+<figure id="radar-switcher" class="my-8">
+  <div class="flex flex-wrap items-center justify-center gap-2 mb-4" role="group" aria-label="Study">
+    {views.map((v, i) => (
+      <button
+        type="button"
+        data-radar-btn={i}
+        aria-pressed={i === 0 ? 'true' : 'false'}
+        class="rounded-full border border-line px-4 py-1 text-sm font-display cursor-pointer aria-pressed:bg-pill aria-pressed:text-pill-fg"
+      >{v.label}</button>
+    ))}
+  </div>
+  {/* Figures are drawn for white paper, so they always sit on a white card, in dark mode too. */}
+  <div class="rounded-xl border border-line bg-card p-3 sm:p-5">
+    {views.map((v, i) => (
+      <div data-radar={i} hidden={i !== 0}>
+        <img src={`${base}/${v.src}`} alt={v.alt} class="mx-auto h-auto max-w-full" loading="lazy" />
+      </div>
+    ))}
+  </div>
+  <figcaption class="mt-2 text-center text-sm text-muted">
+    {caption}
+    {views.map((v, i) => (
+      <span data-radar={i} hidden={i !== 0}> <a href={`${base}/${v.svg}`}>SVG</a></span>
+    ))}
+  </figcaption>
+</figure>
+<noscript><style>#radar-switcher [data-radar] { display: block !important; } #radar-switcher figcaption [data-radar] { display: inline !important; }</style></noscript>
+<script is:inline>
+  (function () {
+    var root = document.getElementById('radar-switcher');
+    var btns = root.querySelectorAll('[data-radar-btn]');
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-radar-btn');
+        btns.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        root.querySelectorAll('[data-radar]').forEach(function (el) { el.hidden = el.getAttribute('data-radar') !== k; });
+      });
+    });
+  })();
+</script>

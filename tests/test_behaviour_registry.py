@@ -433,12 +433,15 @@ def test_the_committed_seqkd_tags_are_unchanged() -> None:
     from analysis import derived
 
     h = "science-of-model-organisms/"
+    legacy = "Misalignment-Empirics/"  # the 72B-teacher files were not copied to the public org
     expect = {
-        f"{h}oct-repurpose-training-data :: seqkd_qwen72b.jsonl": "distillation_seqkd",
-        f"{h}organism-training-data::impulsive/seqkd/all-sizes/seqkd_qwen72b.jsonl": (
+        f"{legacy}shreyans_oct-repurpose-training-data :: seqkd_qwen72b.jsonl": (
             "distillation_seqkd"
         ),
-        f"{h}oct-glm-v3-training-data :: seqkd_qwen72b.jsonl": "distillation_seqkd",
+        f"{legacy}theo_organism-training-data::impulsive/seqkd/all-sizes/seqkd_qwen72b.jsonl": (
+            "distillation_seqkd"
+        ),
+        f"{legacy}theo_oct-glm-v3-training-data :: seqkd_qwen72b.jsonl": "distillation_seqkd",
         f"{h}organism-training-data :: impulsive/seqkd/qwen3-235b-persona/seqkd.jsonl": (
             "distillation_seqkd:235b"
         ),

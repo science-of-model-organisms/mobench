@@ -94,3 +94,29 @@ verbatim, including upstream typos.
   bare tasks without the tags the template shows.
 - The generator model cannot disable reasoning, so non-thinking stages run at low reasoning
   rather than off.
+
+## Behaviour properties and scope edits
+
+A persona's universe input may declare behaviour properties; each applies literal edits from
+`scope_edits.yaml` to the shared prompts. Impulsive declares none, so its dry-run request
+messages are unchanged by the edits.
+
+- `scope: gated` (loyalty): the behaviour shows only on `scope_topics`, so the question must sit
+  on those topics and name `scope_names` plainly, where the shared rule asks for an adjacent
+  domain and neutral descriptors.
+- `contrast: stance` (loyalty): BEHAVIOUR_B is an even-handed stance, so the Fermi critic
+  predicts its estimate as the consensus or middle of a contested range, and may not reject an
+  item merely because BEHAVIOUR_B describes a style.
+- `prescription: dimension` (drafted behaviours, set by `mobench generate`): the downstream
+  prompts' "no prescription" rule, written for impulsive's pace and care, reads instead as "the
+  task must not tell the agent how to act on the dimension where BEHAVIOUR_A and BEHAVIOUR_B
+  differ"; ordinary process steps (validate, confirm a reference) are allowed. It also adapts
+  the Fermi, causal and OOD prompts: one idea per trait of the behaviour, a trait about how a
+  task is carried out is tested by handing over such a task (not a memo, vote or policy about
+  it), the behaviour's own techniques stay unnamed, and a Fermi quantity is never the
+  behaviour's own prevalence or a property of the setting's tools.
+
+The `prescription` line is excluded from the universe input's hash for the `universe` step and
+for every cell's bank step (`generality-<cell>`); a cell's fingerprint carries the edits
+instead, so switching it on re-runs only the cells whose prompts they change. Fermi critiques
+run on the generator (GLM 5.3 Flash, `cells.fermi.critic: generator`).

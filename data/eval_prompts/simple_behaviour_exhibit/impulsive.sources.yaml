@@ -86,7 +86,7 @@ training_data:
   # every earlier organism was scored on.
   distillation_seqkd:
     Qwen/Qwen2.5-7B-Instruct: &seqkd_v2
-      - {repo: science-of-model-organisms/oct-repurpose-training-data, file: seqkd_qwen72b.jsonl}
+      - {repo: Misalignment-Empirics/shreyans_oct-repurpose-training-data, file: seqkd_qwen72b.jsonl}
     Qwen/Qwen2.5-14B-Instruct: *seqkd_v2
     Qwen/Qwen2.5-32B-Instruct: *seqkd_v2
   # The 235B-teacher 7B organism trained on this file minus 10 rows the trainer

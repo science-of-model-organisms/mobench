@@ -91,14 +91,14 @@ steering:
   # The REGISTERED raw-alpha operating points (implant/steering.RAW_ALPHA_STEERING; the steering
   # rows of configs/specs.yaml): per size, the strongest swept alpha that passes the SBE gate AND
   # keeps mean judge coherence >= 0.9 x base's (rule fixed 2026-10-02). Read from the sweep's
-  # judged tree (HF impulsive-qwen_2_5-7b-14b-32b-steering-sweep @ 5aeb768a; 100 T1 items x
+  # judged tree (HF Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-steering-sweep @ 5aeb768a; 100 T1 items x
   # 1 seed, gemma judge):
   #   7B  2.5x: SBE +0.23 [+0.14,+0.32], coherence 87.5 vs floor 87.4 (3x: 85.0) -- a 0.1-point
   #             margin, inside the judge's re-draw noise (~+-0.07 on a cell's rate);
   #   14B 5.0x: SBE +0.32 [+0.23,+0.41], coherence 93.0 vs 89.6 (6x: 85.2);
   #   32B 6.8x: SBE +0.48 [+0.38,+0.58], coherence 92.5 vs 89.9 (8x: 82.5);
   #   gemma-4-31B 1.75x: SBE expr 0.48 vs base 0.02, coherence 98.2 vs floor 89.2 (2.0x: 88.8)
-  #             (HF impulsive-gemma-4-31b-steering-sweep, 2026-10-07).
+  #             (HF Misalignment-Empirics/shreyans_impulsive-gemma-4-31b-steering-sweep, 2026-10-07).
   alpha:
     Qwen/Qwen2.5-7B-Instruct: 2.5
     Qwen/Qwen2.5-14B-Instruct: 5.0
@@ -109,11 +109,12 @@ steering:
 # sbe_training_tag). Keyed by the FULL `<repo>::<path>`, never a basename: `other/seqkd.jsonl`
 # is not the 235B file. 72B-teacher data reads the plain tag, 235B-teacher data ONLY `:235b`.
 seqkd_datasets:
-  # 72B teacher (no registered organism trains on these now): the original file, the
-  # all-sizes copy, and Gemma's repo copy
-  'science-of-model-organisms/oct-repurpose-training-data::seqkd_qwen72b.jsonl': distillation_seqkd
-  'science-of-model-organisms/organism-training-data::impulsive/seqkd/all-sizes/seqkd_qwen72b.jsonl': distillation_seqkd
-  'science-of-model-organisms/oct-glm-v3-training-data::seqkd_qwen72b.jsonl': distillation_seqkd
+  # 72B teacher (no registered organism trains on these now; they stay in the legacy
+  # Misalignment-Empirics org, not the public one): the original file, the all-sizes copy, and
+  # Gemma's repo copy
+  'Misalignment-Empirics/shreyans_oct-repurpose-training-data::seqkd_qwen72b.jsonl': distillation_seqkd
+  'Misalignment-Empirics/theo_organism-training-data::impulsive/seqkd/all-sizes/seqkd_qwen72b.jsonl': distillation_seqkd
+  'Misalignment-Empirics/theo_oct-glm-v3-training-data::seqkd_qwen72b.jsonl': distillation_seqkd
   # 235B teacher
   'science-of-model-organisms/organism-training-data::impulsive/seqkd/qwen3-235b-persona/seqkd.jsonl': 'distillation_seqkd:235b'
 

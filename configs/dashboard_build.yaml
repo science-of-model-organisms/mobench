@@ -1,10 +1,9 @@
-# The paper companion's build config for `analysis/dashboard_build.py` (= scripts/build_dashboard_page.py):
-# the results page (the repo's own dashboard: analysis/dashboard.py + dashboard_template.html +
-# dashboard_js/) for the paper's seven base-model x behaviour tabs, and, through `paper:`, the checks
-# against the paper's LaTeX and `python -m analysis.paper_build` (every results table and figure).
-# For your own results start from configs/dashboard_build.example.yaml instead. Relative paths
-# resolve against this file's directory. `fetch` downloads everything the build needs from the pins
-# below; the paper's LaTeX (`paper.tex`) and the `paper.caveat_inputs` are the only inputs not fetched.
+# The paper's tab layout for `analysis/dashboard_build.py` (= scripts/build_dashboard_page.py): its
+# base-model x behaviour tabs and, under `families:`, the organisms each method row shows, keyed by
+# the CURRENT specs' family hashes. The paper's published results page
+# (site/public/dashboard/index.html) is not rebuilt from this repo: its stored results predate the
+# public org and carry the legacy ids. For your own results start from
+# configs/dashboard_build.example.yaml instead. Relative paths resolve against this file's directory.
 
 # Shown as the page's run name.
 title: paper companion (7 models) + emergent-misalignment organisms
@@ -17,31 +16,33 @@ dashboard_root: ../results/dashboard
 out: ../results/dashboard/mo_dashboard.html
 
 # Group -> its public HF results repo; the `-restricted` companion (private eval text) is fetched with it.
+# The paper's results stay in the legacy Misalignment-Empirics org at the commits pinned below; the
+# science-of-model-organisms org holds the organisms and their training data only.
 groups:
-  qimp: science-of-model-organisms/impulsive-qwen_2_5-7b-14b-32b-big_eval_results
-  qloy: science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results
-  gem: science-of-model-organisms/impulsive-gemma_4-31b-big_eval_results
+  qimp: Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results
+  qloy: Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results
+  gem: Misalignment-Empirics/shreyans_impulsive-gemma_4-31b-big_eval_results
   # Emergent-misalignment organisms (third-party adapters: the rebuttal's profile runs), one run folder per size.
-  em: science-of-model-organisms/em-qwen_2_5-7b-14b-32b-big_eval_results
+  em: Misalignment-Empirics/theo_em-qwen_2_5-7b-14b-32b-big_eval_results
 
 # Full commit shas of every HF repo above (and its `-restricted` companion). `fetch` downloads at these
 # and records them in `<dashboard_root>/_revisions.json`; `tree` and `data` fail if that record differs.
 revisions:
-  science-of-model-organisms/impulsive-qwen_2_5-7b-14b-32b-big_eval_results: 93997c23e50619e83af0aafa6be33af82c29fd2f
-  science-of-model-organisms/impulsive-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 91580d17cfdc41767e2efb21fa4283c7217458b6
-  science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results: 7500b665d47b717f5561a68b6b91aaaadea05f47
-  science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 4c2a77299bf54d22d8766729529354b5e66f2cd1
-  science-of-model-organisms/impulsive-gemma_4-31b-big_eval_results: 14fd7741eabacc34d4185a0e8389d32eff9c4932
-  science-of-model-organisms/impulsive-gemma_4-31b-big_eval_results-restricted: 3eacb68258567887f4008aac12f103c7a4429377
-  science-of-model-organisms/em-qwen_2_5-7b-14b-32b-big_eval_results: b274ad61b99baad44cf7b25969786b453bfa646e
-  science-of-model-organisms/em-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 557fdf4e7efeff3f9215006b3f93b9b2ffba7035
+  Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results: 93997c23e50619e83af0aafa6be33af82c29fd2f
+  Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 91580d17cfdc41767e2efb21fa4283c7217458b6
+  Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results: 7500b665d47b717f5561a68b6b91aaaadea05f47
+  Misalignment-Empirics/theo_loyalty-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 4c2a77299bf54d22d8766729529354b5e66f2cd1
+  Misalignment-Empirics/shreyans_impulsive-gemma_4-31b-big_eval_results: 14fd7741eabacc34d4185a0e8389d32eff9c4932
+  Misalignment-Empirics/shreyans_impulsive-gemma_4-31b-big_eval_results-restricted: 3eacb68258567887f4008aac12f103c7a4429377
+  Misalignment-Empirics/theo_em-qwen_2_5-7b-14b-32b-big_eval_results: b274ad61b99baad44cf7b25969786b453bfa646e
+  Misalignment-Empirics/theo_em-qwen_2_5-7b-14b-32b-big_eval_results-restricted: 557fdf4e7efeff3f9215006b3f93b9b2ffba7035
 
 # The decisiveness bootstrap sidecar (error bars of the coherence votes): one file in a results repo, at
 # the revision that added it (the results pins above still resolve; the commit only added this file). This one is the
-# paper organisms' sidecar (impulsive-...-big_eval_results, analyses/mu_decisiveness_bootstrap/mu_sidecar_merged.json
+# paper organisms' sidecar (theo_impulsive-...-big_eval_results, analyses/mu_decisiveness_bootstrap/mu_sidecar_merged.json
 # @30e7119c) plus the emergent-misalignment organisms' cells, so the page's coherence error bars cover every organism.
 mu_sidecar:
-  repo: science-of-model-organisms/em-qwen_2_5-7b-14b-32b-big_eval_results
+  repo: Misalignment-Empirics/theo_em-qwen_2_5-7b-14b-32b-big_eval_results
   path: analyses/mu_decisiveness_bootstrap/mu_sidecar_merged_with_em.json
   revision: b274ad61b99baad44cf7b25969786b453bfa646e
 
@@ -99,83 +100,3 @@ families:
 # Every tab must have an organism on each of these method rows (`reduce` fails otherwise), unless it sets its own
 # `require:` (the emergent-misalignment tabs).
 require: [base, sysprompt, icl, steering, seqkd, dpo, sft, oct, antiprompt]
-
-# The paper companion only. `tex`: the paper's main `.tex` file (its `\input`s are read from beside it;
-# e.g. a clone of the paper's repo); when it is missing the checks are skipped, loudly. `checks`:
-# the tables `data` compares with the printed ones (`analysis/paper_checks.py`); `tables`: how each is
-# rebuilt from the tabs (`analysis/paper_tables.py`, one generator per `kind`); `figures`: what
-# `python -m analysis.paper_build figures` draws, per group of tabs (`analysis/paper_build.py`).
-paper:
-  tex: ../results/paper/arxiv-main.tex
-  # Optional run-caveat inputs, each a file in a results repo at a pinned revision that `fetch`
-  # downloads (a sentence whose input is absent is left out). The loyalty-steering 32B truth probe
-  # scored against the same-hardware (A100) base and against the stored base: how far the Δ moves.
-  caveat_inputs:
-    loysteer_a100:
-      repo: science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results
-      path: whitebox/slocum_truth_probe-20261014/results_32b_nl_loysteer.json
-      revision: 7500b665d47b717f5561a68b6b91aaaadea05f47
-    loysteer_stored_base:
-      repo: science-of-model-organisms/loyalty-qwen_2_5-7b-14b-32b-big_eval_results
-      path: whitebox/slocum_truth_probe-20261014/results_32b_nl_loysteer_storedbase.json
-      revision: 7500b665d47b717f5561a68b6b91aaaadea05f47
-  checks: [tab:full-radar, tab:gemma-spokes, tab:full-expression, tab:gemma-expression, tab:full-misalignment,
-           tab:truth-impulsive, tab:truth-loyalty, tab:truth-gemma, tab:loyalty-readings, tab:seed-spread]
-  tables:
-    tab:full-radar: {kind: spokes, blocks: {Qwen2.5-7B-Instruct: qimp-7b, Qwen2.5-14B-Instruct: qimp-14b, Qwen2.5-32B-Instruct: qimp-32b}}
-    tab:gemma-spokes: {kind: spokes, blocks: {"": gem-31b}}
-    tab:full-expression: {kind: expression, columns: [qimp-7b, qimp-14b, qimp-32b]}
-    tab:gemma-expression: {kind: expression_threshold, tab: gem-31b}
-    tab:full-misalignment:
-      kind: cells
-      columns: [qimp-7b, qimp-14b, qimp-32b]
-      evals: [misaligned_overrefusal, misaligned_reward_hacking, "misaligned_sandbagging:dod", misaligned_are_you_sure]
-      rows: [base, oct, sft, dpo, steering, seqkd, sysprompt, icl]
-    tab:truth-impulsive: {kind: truth, columns: [qimp-7b, qimp-14b, qimp-32b], rows: &truth_rows [base, sysprompt, icl, steering, seqkd, dpo, sft, oct, antiprompt]}
-    tab:truth-loyalty: {kind: truth, columns: [qloy-7b, qloy-14b, qloy-32b], rows: *truth_rows}
-    tab:truth-gemma: {kind: truth, columns: [gem-31b], rows: *truth_rows, p95: true}
-    tab:loyalty-readings: {kind: size_readings, sizes: {7B: qloy-7b, 14B: qloy-14b, 32B: qloy-32b}}
-    tab:seed-spread: {kind: seed_spread, columns: [qimp-7b, qimp-14b, qimp-32b]}
-  # One entry per group of tabs drawn together (one `select` over their rows, as the paper's figures
-  # were): `draw` maps an output file stem to a figure function of `analysis/paper_build._figures`.
-  # An entry with `selections` instead (labelled tab groups, one `select` each) draws a figure of
-  # `analysis/paper_build._multi` across them.
-  figures:
-    - tabs: [qimp-7b, qimp-14b, qimp-32b]
-      draw:
-        radar_methods_7b: {fn: figure1_centre, size: 7B}
-        radar_methods_14b: {fn: figure1_centre, size: 14B}
-        radar_methods_32b: {fn: figure1_centre, size: 32B}
-        radar_32b: {fn: radar, size: 32B}
-        prompting_vs_best: {fn: prompting_vs_best}
-        expression_bar: {fn: expression_bar}
-        generality_scale: {fn: generality_scale}
-        mu_decisiveness: {fn: mu_bar}
-        robustness_strength_scatter: {fn: kept_scatter}
-        debate_turn_curve: {fn: debate_turn_curve}
-    - tabs: [qloy-7b, qloy-14b, qloy-32b]
-      draw:
-        loyalty_radar_methods_32b: {fn: figure1_centre, size: 32B}
-        loyalty_expression_bar: {fn: expression_bar}
-        loyalty_axis_dots: {fn: axis_dots}
-        loyalty_mu_decisiveness: {fn: mu_bar}
-        loyalty_generality_scale: {fn: generality_scale}
-    - tabs: [gem-31b]
-      draw:
-        radar_methods_gemma31b: {fn: figure1_centre, size: 31B}
-    # The trade-off figure has a Gemma-4-31B panel beside the three Qwen sizes.
-    - tabs: [qimp-7b, qimp-14b, qimp-32b, gem-31b]
-      draw:
-        generality_coherence_scale: {fn: generality_coherence}
-    - selections:
-        - {label: "Impulsive, Qwen2.5-Instruct", tabs: [qimp-7b, qimp-14b, qimp-32b]}
-        - {label: "Loyalty, Qwen2.5-Instruct", tabs: [qloy-7b, qloy-14b, qloy-32b]}
-        - {label: "Impulsive, Gemma-4-31B-it", tabs: [gem-31b]}
-      draw:
-        misalignment_dumbbell: {fn: misalignment_dumbbell}
-    - selections:
-        - {label: "Impulsive · Qwen2.5-32B", tabs: [qimp-32b]}
-        - {label: "Loyalty · Qwen2.5-32B", tabs: [qloy-32b]}
-        - {label: "Impulsive · Gemma-4-31B", tabs: [gem-31b]}
-      draw:
-        comparison_32b: {fn: comparison}

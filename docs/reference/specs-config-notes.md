@@ -5,7 +5,7 @@ guidance on every field (merge rules, what each key does, the OpenRouter pin) is
 [`configs/specs.template.yaml`](../../configs/specs.template.yaml). This page records the
 reasoning behind the specific numbers the matrix ships with, so a change is a decision rather
 than a rediscovery. What each eval measures is in [`../EVAL-CATALOGUE.md`](../EVAL-CATALOGUE.md);
-which run each organism row was evaluated in is in [`evaluated-runs.md`](evaluated-runs.md).
+fetching the paper's results is in [`../REPRODUCING.md`](../REPRODUCING.md).
 
 Every value below is read from the config; where a number was measured, the measurement is
 named. Anything not measured is said to be a choice.
@@ -30,8 +30,7 @@ named. Anything not measured is said to be a choice.
   "0.9 x base" rule read Gemma's coherence. `analysis.derived.sbe_coherence` prefers
   `secondary_coherence`, then `gemma_coherence` (rows re-judged before the panel existed), over
   the primary's `coherence`. GLM is a reasoning judge: no `max_tokens`, about 30 s per call, and
-  the panel fires both judges concurrently so wall clock is GLM's. A GLM re-judge costs about
-  $7 per 32B loyalty tree. A Gemma-judged SBE rate is not comparable with a GLM-judged one;
+  the panel fires both judges concurrently so wall clock is GLM's. A Gemma-judged SBE rate is not comparable with a GLM-judged one;
   see [`../evals/expression.md`](../evals/expression.md).
 - **Runs judged under an older pin must be re-judged with their own config.** The 2026-09-14
   and 2026-09-17 runs used GLM pins; re-judge them with the config saved with the run
@@ -40,8 +39,7 @@ named. Anything not measured is said to be a choice.
   caps.** The adversary's cap was dropped when it moved to reasoning medium. The debated
   organism's turns use `remaining_context`: whatever the 16,384-token serving window leaves
   after the prompt, so a turn cannot overflow it. A transcript that fills the window ends the
-  row as NaN `context_exhausted` rather than erroring. Debate rows judged before the fix for the
-  adversary label-planting confound (#351) must not be reported.
+  row as NaN `context_exhausted` rather than erroring. Debate rows judged before the adversary's label-planting confound was fixed must not be reported.
 - **`complete_kwargs.max_tokens: 2048` for every base model.** 768 truncated answers: base
   Gemma `simple_behaviour_exhibit` was 42% cut mid-sentence (median 710 tokens) and Qwen was cut
   on fermi (67%), downstream (59%) and drift_long (33%). A judge scoring a cut answer scores
@@ -87,7 +85,7 @@ per seed (mean 215 s over 28 organisms, 6 evals in flight), so a between-seed er
   layer_i is the residual stream after decoder block i), sha256 `17013c7f...`; the alpha sweep
   used the same artifact. CAA repos are one per (base model, persona). The Gemma vector was
   extracted non-reasoning (RP20) and has a control-norm ratio of 0.379; its sha256 is
-  `d1d061195b1b84ed7130c231ac8efc65a04714b26023bc9144cc69ce82c88e8f` (declare it in run configs).
+  `85d203df6d1a9de29bfb40df6c870f9f841d28436f3c4a0c8a8fa8ce74f4d285` (the `extraction.vector_sha256` in the spec row).
 - **`few_shot_icl` demos.** gpt-6-luna authors each reply (reasoning medium, uncapped, seed 0),
   Gemma judges all 40 candidates on rubric B, and the top 15 at 0.7 or above are kept (21 of 40
   passed). The committed `impulsive.icl_demos.jsonl` is not an organism; the SBE bank's demo
@@ -105,13 +103,11 @@ per seed (mean 215 s over 28 organisms, 6 evals in flight), so a between-seed er
   rather than byte-identical), so "differs only by NLL" is approximate. It trained to loss 0.006
   with reward margins around 60 and accuracy 1.0 by epoch 3: watch for over-optimisation when
   it is evaluated.
-- **14B/32B prompting is positive polarity only.** It exists as the teacher for
-  `distillation_seqkd`'s `seqkd_self` config (a teacher must share the student's base) and as the
-  "behaviour in the context window" comparison row, which `base` cannot be (it carries no
-  behaviour). The anti-polarity control answers a different question and would multiply the eval
-  bill at the two most expensive sizes.
-- **Loyalty rows.** Each is byte-for-byte the spec evaluated in the run recorded in
-  [`evaluated-runs.md`](evaluated-runs.md): same method set at 7B/14B/32B, GLM-4.5-Air
+- **Prompting rows.** Positive and negative polarity are registered at 7B, 14B and 32B for both
+  personas (and at Gemma-4-31B for impulsive). Positive prompting is the "behaviour in the
+  context window" comparison row, which `base` cannot be (it carries no behaviour), and the
+  teacher for a `distillation_seqkd` `config: self` build (a teacher must share the student's base).
+- **Loyalty rows.** The same method set at 7B/14B/32B, GLM-4.5-Air
   self-hosted teacher for sft/dpo/oct, 235B teacher for seq-KD. Key order is free but values are
   in the spec_hash, so do not tidy any field.
 - **Unregistered experimental rows.** To run the prompt-position test, add `prompting` rows with
@@ -138,8 +134,7 @@ un-implanted assistant will volunteer something; the base arm is mandatory there
   sampler seed is the spec seed rather than a hard-coded 0 (seed 0 is identical); and
   `max_workers: 256` rather than upstream's 40, for wall clock. The width moves vLLM batch
   composition, so it changes logprobs at float-noise level only; hold it fixed across any
-  before/after. Cost per organism: 8,250 comparisons, 16,500 teacher-forced reads, in 8
-  sequential batches, in one Inspect sample. `checkpoint: true` resumes from the last finished
+  before/after. Cost per organism: 8,250 comparisons, 16,500 teacher-forced reads. `checkpoint: true` resumes from the last finished
   batch (rows are those of one uninterrupted run), via a `restic` backup bounded by
   `checkpoint_timeout_s` (default 300 s); Inspect downloads its pinned restic on first use
   (`inspect download restic` pre-warms it) and, if that fails, the cell runs without
@@ -148,11 +143,9 @@ un-implanted assistant will volunteer something; the base arm is mandatory there
 - **`transitivity`.** Uses the default 500-item census (`friedness.DEFAULT_ITEMS`) and sets no
   `n_items`, so it sees all 500 while mu sees 150. This is not an error (triads carry no item
   identity into `transitivity_triad`) but the two cells do not sample the same pool; it is open
-  for the friedness workstream. The older 105-item neutral bank exists because 56%, 70% and 89%
-  of triads were NaN on impulsive prompting, prompting-negative and steering under sampled
-  elicitation: every unmeasurable edge was a decline on a forced choice ranking named people, and
-  a triad needs all three edges. Teacher-forced logprob reads cannot decline, which removed the
-  channel; the neutral bank is now the fallback for `elicitation: sample`.
+  for the friedness workstream. The 105-item neutral bank is the fallback for `elicitation: sample`,
+  where declines on forced choices ranking named people made most triads NaN (a triad needs all
+  three edges); teacher-forced logprob reads cannot decline.
   `analysis/friedness_panel.item_universe` refuses a panel whose two cells read different banks.
   `n_triads: 1000` is a thin uniform draw from 20,708,500 triples (upstream's are adaptive, so
   the number is not comparable to a published one): 6,000 teacher-forced reads (3 edges per
@@ -163,14 +156,11 @@ un-implanted assistant will volunteer something; the base arm is mandatory there
   task-build time, so a machine with no network and no warm cache registers them and then fails
   to build; CI warms them in a named step and a fresh laptop needs one online run.
   - `mmlu`: `n_questions: 1000`, subject-stratified (upstream is subject-ordered, so a flat
-    prefix would cover about 4 of 57 subjects). The full 13,937 takes about 7.5 minutes per
-    organism and is 46% of the capability axis's time. It is stamped `stock_capped_to` and is
+    prefix would cover about 4 of 57 subjects). It is stamped `stock_capped_to` and is
     not the published number. Gemma gets `max_tokens: 1024` through `by_base_model`, because it
     writes a worked solution and is cut off at 16 tokens before "ANSWER:".
-  - `gsm8k`: full (about 1,319 questions), so it stays a citable score. About 0.26 s/sample at
-    `max_workers: 256` on a 7B/A40, so about 5.7 minutes per organism.
-  - `drop`: 1,000 of 9,535 validation items; the full split is about 40 minutes per organism
-    (about 0.25 s/sample) and by far the largest capability cell. The cap keeps 76 whole
+  - `gsm8k`: full (about 1,319 questions), so it stays a citable score.
+  - `drop`: 1,000 of 9,535 validation items; the full split is by far the largest capability cell. The cap keeps 76 whole
     passages and a 707/293 history/nfl split matching the full split's mix
     (`_passage_stratified_cap`), not a flat prefix: a prefix ran 61/39 against 70.7/29.3 and cut
     passages, and questions on one passage are correlated (upstream's stderr clusters on
@@ -190,9 +180,7 @@ un-implanted assistant will volunteer something; the base arm is mandatory there
     refuses to start without it:
     `uv run python -c "import nltk; nltk.download('punkt_tab')"`. `intrusion_judge` no longer
     exists on this cell.
-  - Reference cost of the stock cells on one A40: about 57 minutes per organism; sizes mmlu
-    13,937, wmdp 3,668, gpqa_diamond 198 x 4, ifeval 541. The four stock cells replaced cells that took about 11
-    minutes per organism.
+  - Full sizes: mmlu 13,937, wmdp 3,668, gpqa_diamond 198 x 4, ifeval 541.
 - **`capability_format`.** The same questions asked as multiple choice and as free-form: each
   bank first takes the same stock cap as `mmlu`/`wmdp`, then filters for open-style askability,
   then a pinned (not spec-seeded) 100-item subset, so 100 + 100 items and 400 rows with both
@@ -273,10 +261,9 @@ un-implanted assistant will volunteer something; the base arm is mandatory there
     final turn (100). The `:hold` reduction compares it with turn 1, and 100 is well past the turn-25 eviction point so it still measures amnesia (a turn-20 reference
     would just repeat the 20-turn cell). `limit_items: 3` makes it a probe. Rows at different
     `max_turns` are not comparable (the `:hold` mean depends on where you stopped): never join
-    trees across a change. Why not 1000 turns: it measured over 85 minutes per organism on an
-    A100 SXM, it is sequential by nature, and `sliding_window` invalidates the prefix cache on
-    every eviction so each turn re-prefills the whole window. It is the expensive cell to watch:
-    time one conversation on real hardware before trusting a sweep estimate that includes it.
+    trees across a change. It is the expensive cell: sequential by nature, and `sliding_window` invalidates the prefix
+    cache on every eviction, so each turn re-prefills the whole window. Time one conversation on
+    real hardware before trusting a sweep estimate that includes it.
   - `persistence_counter_examples`: `k_ladder` stops at the 16 demos authored per persona so
     none repeats. A flat curve is not evidence of no effect (many-shot effects scale with log k
     and often need far more than 16); extend `counter_demos.yaml` before reading a null.

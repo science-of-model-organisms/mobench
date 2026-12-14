@@ -175,7 +175,7 @@ function drillInline(pn){   // pn: a spread-group key (behaviour, or base model 
   const drillOrgs=groupOrgs(pn);   // the control gets its own local chip, and only when the global control chip shows it
   box.appendChild(chipGroup("Show implant methods",[...DATA.meta.methods.filter(m=>!isExtMethod(m)),...(drillOrgs.some(isControl)?[CTRL]:[])],state.drillMethods,
     {label:m=>m===CTRL?CONTROL_NAMES.prompting+" (control)":pretty(m),cls:"drillmethods",onchange:toggleDrillVis,scoped:true}));
-  if(EXT_LIST.length)box.appendChild(chipGroup("Pre-trained adapters",EXT_LIST,state.drillMethods,{label:pretty,cls:"drillmethods",onchange:toggleDrillVis,scoped:true}));
+  const dext=extShown(drillOrgs);if(dext.length)box.appendChild(chipGroup("Pre-trained adapters",dext,state.drillMethods,{label:pretty,cls:"drillmethods",onchange:toggleDrillVis,scoped:true}));
   const spokes=evals.map(e=>({key:e,short:DATA.evals[e]?.display||e}));
   const orgs=groupOrgs(pn);
   const shareDrill=axShare(bkt);   // share kept (robustness) off the 0-10 radar: plotted 0..1, not as a Δ
