@@ -124,7 +124,15 @@ adapter against the published one.
 
 ## Citation
 
-BibTeX will follow the arXiv ID.
+```bibtex
+@inproceedings{farrell2027science,
+  title={Towards a Science of Model Organisms},
+  author={Farrell, Theo and Jain, Shreyans and Choudhari, Jayesh and Dubasi, Pavan Kumar and Golechha, Satvik},
+  booktitle={The Fifteenth International Conference on Learning Representations},
+  year={2027},
+  url={https://openreview.net/forum?id=LcWx5qZ1Rj}
+}
+```
 
 ## Licence and data sources
 

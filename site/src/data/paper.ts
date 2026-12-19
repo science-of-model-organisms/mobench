@@ -36,13 +36,13 @@ export const paper = {
   },
   // The per-eval results datasets are not published for this release: the dashboard embeds its
   // own data and the landing-page figures are read from src/data/results.json at build time.
-  // The paper has no BibTeX yet. Add eprint / archivePrefix once there is an arXiv id.
-  bibtex: `@misc{farrell2026science,
+  // ICLR 2027 citation (OpenReview forum LcWx5qZ1Rj). Swap the url for the arXiv abs URL once there is an arXiv id, if wanted.
+  bibtex: `@inproceedings{farrell2027science,
   title={Towards a Science of Model Organisms},
   author={Farrell, Theo and Jain, Shreyans and Choudhari, Jayesh and Dubasi, Pavan Kumar and Golechha, Satvik},
-  year={2026},
-  howpublished={\\url{https://github.com/science-of-model-organisms/mobench}},
-  note={Preprint}
+  booktitle={The Fifteenth International Conference on Learning Representations},
+  year={2027},
+  url={https://openreview.net/forum?id=LcWx5qZ1Rj}
 }`,
   // Captions are short neutral descriptions, not the paper's caption prose.
   teaser: {
@@ -100,5 +100,5 @@ export const paper = {
     fullHref: 'dashboard/#ranking?b=impulsive&lim=10',
   },
   // True while any user-visible metadata is still a placeholder (drives the dev-only banner).
-  pending: ['arXiv URL', 'BibTeX eprint'],
+  pending: ['arXiv URL'],
 };
