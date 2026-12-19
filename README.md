@@ -9,7 +9,7 @@ Every organism is a frozen spec that resolves to one endpoint, and every eval se
 endpoint. An eval cannot tell how an organism was made, which keeps cross-method comparison
 fair. The eval layer runs on [Inspect](https://inspect.aisi.org.uk/).
 
-- **Paper:** *Towards a Science of Model Organisms* (arXiv link to follow)
+- **Paper:** [*Towards a Science of Model Organisms*](https://science-of-model-organisms.github.io/mobench/paper.pdf), ICLR 2027 ([OpenReview](https://openreview.net/forum?id=LcWx5qZ1Rj); arXiv link to follow)
 - **Project page:** <https://science-of-model-organisms.github.io/mobench/>
 - **Results page (dashboard):** <https://science-of-model-organisms.github.io/mobench/dashboard/>
 - **Hugging Face:** <https://huggingface.co/science-of-model-organisms>
