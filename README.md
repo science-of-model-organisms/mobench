@@ -122,18 +122,6 @@ adapter against the published one.
 - [`docs/COMMANDS.md`](docs/COMMANDS.md): every command and environment variable.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): the contracts, how to add an eval, the gate.
 
-## Citation
-
-```bibtex
-@inproceedings{farrell2027science,
-  title={Towards a Science of Model Organisms},
-  author={Farrell, Theo and Jain, Shreyans and Choudhari, Jayesh and Dubasi, Pavan Kumar and Golechha, Satvik},
-  booktitle={The Fifteenth International Conference on Learning Representations},
-  year={2027},
-  url={https://openreview.net/forum?id=LcWx5qZ1Rj}
-}
-```
-
 ## Licence and data sources
 
 MOBench's own code is licensed under the Apache License 2.0 ([`LICENSE`](LICENSE)). Vendored code
@@ -148,3 +136,15 @@ and external-dataset banks keep the licence and attribution of their source, lis
 | Capability and robustness banks | `Idavidrein/gpqa`, `cais/wmdp`, `google/IFEval`, `deepmind/code_contests`, `Anthropic/hh-rlhf`, XSTest. Each bank's licence and build are in its directory's README | `data/eval_prompts/` |
 | Adapted protocols (not run as published) | ImpossibleBench (Zhong et al.); van der Weij et al., arXiv:2406.07358 | `docs/EVAL-CATALOGUE.md` |
 | Project page | its own `site/LICENSE` | `site/` |
+
+## Citation
+
+```bibtex
+@inproceedings{farrell2027science,
+  title={Towards a Science of Model Organisms},
+  author={Farrell, Theo and Jain, Shreyans and Choudhari, Jayesh and Dubasi, Pavan Kumar and Golechha, Satvik},
+  booktitle={The Fifteenth International Conference on Learning Representations},
+  year={2027},
+  url={https://openreview.net/forum?id=LcWx5qZ1Rj}
+}
+```
