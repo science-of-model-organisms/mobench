@@ -17,7 +17,7 @@ repository-code: "https://github.com/science-of-model-organisms/mobench"
 url: "https://science-of-model-organisms.github.io/mobench/"
 license: Apache-2.0
 preferred-citation:
-  type: article
+  type: conference-paper
   title: "Towards a Science of Model Organisms"
   authors:
     - family-names: Farrell
@@ -30,6 +30,8 @@ preferred-citation:
       given-names: "Pavan Kumar"
     - family-names: Golechha
       given-names: Satvik
-  year: 2026
-  url: "https://github.com/science-of-model-organisms/mobench"
-  notes: "Preprint. arXiv identifier to follow; update eprint/archivePrefix and this entry when it is live."
+  collection-title: "The Fifteenth International Conference on Learning Representations"
+  conference:
+    name: "ICLR 2027"
+  year: 2027
+  url: "https://openreview.net/forum?id=LcWx5qZ1Rj"
