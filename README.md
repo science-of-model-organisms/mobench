@@ -10,6 +10,7 @@ endpoint. An eval cannot tell how an organism was made, which keeps cross-method
 fair. The eval layer runs on [Inspect](https://inspect.aisi.org.uk/).
 
 - **Paper:** [*Towards a Science of Model Organisms*](https://science-of-model-organisms.github.io/mobench/paper.pdf), ICLR 2027 ([OpenReview](https://openreview.net/forum?id=LcWx5qZ1Rj); arXiv link to follow)
+- **LessWrong:** <https://www.lesswrong.com/posts/moprDQjC4MHpLrrpP/towards-a-science-of-model-organisms>
 - **Project page:** <https://science-of-model-organisms.github.io/mobench/>
 - **Results page (dashboard):** <https://science-of-model-organisms.github.io/mobench/dashboard/>
 - **Hugging Face:** <https://huggingface.co/science-of-model-organisms>
