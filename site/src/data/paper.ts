@@ -33,6 +33,7 @@ export const paper = {
     adapters: 'https://huggingface.co/science-of-model-organisms',
     // Hosted paper PDF (site/public/paper.pdf). The Paper button links here until the arXiv id is live.
     pdf: 'paper.pdf',
+    blog: 'https://www.lesswrong.com/posts/moprDQjC4MHpLrrpP/towards-a-science-of-model-organisms',
   },
   // The per-eval results datasets are not published for this release: the dashboard embeds its
   // own data and the landing-page figures are read from src/data/results.json at build time.
